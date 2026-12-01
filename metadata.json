@@ -1,0 +1,6 @@
+{
+  "name": "Monitor de Mercados - La Santé",
+  "description": "Posicionamiento, crecimiento, índice evolutivo y precio de tu portafolio frente al mercado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

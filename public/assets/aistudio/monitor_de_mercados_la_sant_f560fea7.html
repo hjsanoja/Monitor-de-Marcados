@@ -1,0 +1,6538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor de Mercados - La Santé</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%239cf6ca'/%3E%3Crect x='10' y='26' width='6' height='12' rx='3' fill='%23006d4d' opacity='.45'/%3E%3Crect x='21' y='20' width='6' height='18' rx='3' fill='%23006d4d' opacity='.7'/%3E%3Crect x='32' y='14' width='6' height='24' rx='3' fill='%23006d4d'/%3E%3Cpath d='M9 21 L19 14 L27 17 L38 8' stroke='%233b6470' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='38' cy='8' r='3' fill='%233b6470'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=swap" rel="stylesheet" />
+
+  <!-- Dependencias (sin Babel: el código ya viene precompilado) -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+  <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #006d4d; --on-primary: #ffffff; --primary-container: #9cf6ca; --on-primary-container: #002113;
+      --secondary: #4b6355; --secondary-container: #cde8d7; --on-secondary-container: #092014;
+      --tertiary: #3b6470; --tertiary-container: #beeaf7; --on-tertiary-container: #001f26;
+      --error: #ba1a1a; --error-container: #ffdad6; --on-error-container: #410002;
+      --background: #f5fbf5; --on-surface: #171d1a; --on-surface-variant: #404943;
+      --outline: #707973; --outline-variant: #bfc9c1;
+      --surface-container-lowest: #ffffff; --surface-container-low: #eff5ef; --surface-container: #e9efe9;
+      --surface-container-high: #e4eae4; --surface-container-highest: #dee4de;
+      --elev-1: 0 1px 3px 1px rgba(0,0,0,.08), 0 1px 2px 0 rgba(0,0,0,.12);
+      --elev-2: 0 2px 6px 2px rgba(0,0,0,.08), 0 1px 2px 0 rgba(0,0,0,.15);
+      --elev-3: 0 4px 8px 3px rgba(0,0,0,.10), 0 1px 3px 0 rgba(0,0,0,.15);
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+      --ease-emph-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+      --dur-micro: 150ms; --dur-short: 250ms; --dur-medium: 400ms;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Roboto Flex', 'Roboto', system-ui, sans-serif; background: var(--background); color: var(--on-surface); -webkit-font-smoothing: antialiased; }
+    h1, h2, h3, h4 { font-family: inherit; font-weight: 700; letter-spacing: -0.015em; }
+    button, input { font-family: inherit; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--outline-variant); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--outline); }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @keyframes scaleIn  { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+    @keyframes slideIn  { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+    @keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(59,100,112,.35); } 100% { box-shadow: 0 0 0 10px rgba(59,100,112,0); } }
+    .anim-fade  { animation: fadeInUp var(--dur-medium) var(--ease-emph-decel) both; }
+    .anim-scale { animation: scaleIn var(--dur-short) var(--ease-emph-decel) both; }
+    .anim-slide { animation: slideIn var(--dur-medium) var(--ease-emph-decel) both; }
+
+    /* State layer unificado */
+    .sl { position: relative; isolation: isolate; overflow: hidden; cursor: pointer;
+      transition: transform var(--dur-micro) var(--ease-standard), background-color var(--dur-short) var(--ease-standard), border-color var(--dur-short) var(--ease-standard), color var(--dur-short) var(--ease-standard); }
+    .sl::after { content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0; z-index: -1; pointer-events: none; transition: opacity var(--dur-micro) linear; }
+    .sl:hover::after { opacity: .08; }
+    .sl:focus-visible::after, .sl.is-active::after, .sl:active::after { opacity: .12; }
+    .sl:active { transform: scale(0.98); }
+    .sl:disabled { cursor: not-allowed; opacity: .5; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    mark.hl { background: var(--primary-container); color: var(--on-primary-container); border-radius: 4px; padding: 0 1px; }
+    .row-focus { box-shadow: inset 0 0 0 2px var(--tertiary); border-radius: 12px; animation: pulseRing 1.2s var(--ease-standard) 2; }
+    .kbd { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--outline-variant); color: var(--outline); background: var(--surface-container-lowest); }
+    .num { font-variant-numeric: tabular-nums; }
+
+    .toolbar-scroll::-webkit-scrollbar { display: none; }
+    @media (max-width: 960px) {
+      .hide-md { display: none !important; }
+      .toolbar-scroll { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+    }
+    @media (max-width: 720px) { .hide-sm { display: none !important; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+const {
+  useState,
+  useMemo,
+  useCallback,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useDeferredValue,
+  memo,
+  forwardRef
+} = React;
+const {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+  PieChart,
+  Pie,
+  CartesianGrid,
+  LineChart,
+  Line
+} = Recharts;
+
+const APP_NAME = "Monitor de Mercados";
+const APP_VERSION = "4.5";
+const MOL_COL = "Concatenate Molecule (Spanish)";
+
+const MD = {
+  primary: "#006d4d",
+  onPrimary: "#ffffff",
+  primaryContainer: "#9cf6ca",
+  onPrimaryContainer: "#002113",
+  secondary: "#4b6355",
+  onSecondary: "#ffffff",
+  secondaryContainer: "#cde8d7",
+  onSecondaryContainer: "#092014",
+  tertiary: "#3b6470",
+  onTertiary: "#ffffff",
+  tertiaryContainer: "#beeaf7",
+  onTertiaryContainer: "#001f26",
+  error: "#ba1a1a",
+  onError: "#ffffff",
+  errorContainer: "#ffdad6",
+  onErrorContainer: "#410002",
+  warn: "#8a5a00",
+  warnContainer: "#ffdea6",
+  onWarnContainer: "#2b1700",
+  background: "#f5fbf5",
+  onSurface: "#171d1a",
+  onSurfaceVariant: "#404943",
+  outline: "#707973",
+  outlineVariant: "#bfc9c1",
+  surfaceContainerLowest: "#ffffff",
+  surfaceContainerLow: "#eff5ef",
+  surfaceContainer: "#e9efe9",
+  surfaceContainerHigh: "#e4eae4",
+  surfaceContainerHighest: "#dee4de",
+  easing: "cubic-bezier(0.2, 0, 0, 1)",
+  easingEmphasized: "cubic-bezier(0.05, 0.7, 0.1, 1)",
+  gold: "#a17a00",
+  silver: "#70777a",
+  bronze: "#9c572a"
+};
+
+const COMP_COLORS = ["#2b608a", "#5b5b7e", "#9e4875", "#a15926", "#006874", "#556425"];
+const CHART_ANIM = {
+  isAnimationActive: true,
+  animationDuration: 500,
+  animationEasing: "ease-out"
+};
+const TOOLTIP_STYLE = {
+  background: MD.surfaceContainerLowest,
+  border: `1px solid ${MD.outlineVariant}`,
+  borderRadius: 12,
+  fontSize: 11,
+  boxShadow: "var(--elev-2)"
+};
+const PASS_ALL = () => true;
+const NEUTRAL_BAR = "#b9c1bc";
+const NAT = "__NACIONAL__";
+
+const titleCase = s => String(s || "").toLowerCase().replace(/(^|[\s\-/(])(\S)/g, (m, a, b) => a + b.toUpperCase());
+const scopeLabel = s => s === NAT ? "Nacional" : titleCase(s);
+const MARKS = /[\u0300-\u036f]/g;
+function norm(s) {
+  return String(s || "").normalize("NFD").replace(MARKS, "").toLowerCase().trim();
+}
+
+// Configuración persistente en localStorage
+const CONFIG_STORAGE_KEY = "monitor_mercados_config_v2";
+const DEFAULT_CONFIG = {
+  brandName: "La Santé",
+  myKeys: ["pharmetique", "la sante", "lasante"],
+  myCorps: ["LA SANTE CORP."],
+  myLabs: ["LA SANTE GENERICOS", "LA SANTE PHARMETIQ", "LA SANTE CONSUMO", "LA SANTE PHARM ONC"],
+  matchMode: "keywords",
+  topTarget: 3,
+  nearMargin: 2,
+  ieTarget: 100,
+  priceCompMax: 95,
+  pricePremMin: 110,
+  trendThreshold: 3,
+  defaultRegionQuery: "",
+  defaultMetric: "units",
+  defaultRankBy: "sku",
+  defaultPeriod: "mat",
+  csvSeparator: ";"
+};
+
+const PERIOD_OPTIONS = [{
+  value: "mat",
+  label: "MAT 12m",
+  short: "MAT",
+  icon: "calendar_month",
+  sub: "Últimos 12 meses móviles vs año ant."
+}, {
+  value: "ytd",
+  label: "YTD",
+  short: "YTD",
+  icon: "date_range",
+  sub: "Acumulado año en curso vs año ant."
+}, {
+  value: "qtr",
+  label: "Trimestre (3m)",
+  short: "Trim.",
+  icon: "view_week",
+  sub: "Últimos 3 meses vs mismo trim. año ant."
+}, {
+  value: "mth",
+  label: "Último Mes",
+  short: "Mes",
+  icon: "today",
+  sub: "Último mes vs mismo mes año ant."
+}];
+
+function loadConfig() {
+  try {
+    const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+    if (!raw) return {
+      ...DEFAULT_CONFIG,
+      myKeys: [...DEFAULT_CONFIG.myKeys],
+      myCorps: [...DEFAULT_CONFIG.myCorps],
+      myLabs: [...DEFAULT_CONFIG.myLabs]
+    };
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed,
+      myKeys: Array.isArray(parsed.myKeys) ? parsed.myKeys : [...DEFAULT_CONFIG.myKeys],
+      myCorps: Array.isArray(parsed.myCorps) ? parsed.myCorps : [...DEFAULT_CONFIG.myCorps],
+      myLabs: Array.isArray(parsed.myLabs) ? parsed.myLabs : [...DEFAULT_CONFIG.myLabs]
+    };
+  } catch {
+    return {
+      ...DEFAULT_CONFIG,
+      myKeys: [...DEFAULT_CONFIG.myKeys],
+      myCorps: [...DEFAULT_CONFIG.myCorps],
+      myLabs: [...DEFAULT_CONFIG.myLabs]
+    };
+  }
+}
+
+function saveConfig(cfg) {
+  try {
+    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+  } catch {}
+}
+
+function checkIsMine(corp, lab, cfg = DEFAULT_CONFIG) {
+  const nc = norm(corp);
+  const nl = norm(lab);
+  const myCorps = cfg.myCorps || [];
+  const myLabs = cfg.myLabs || [];
+  if (myCorps.length && myCorps.some(c => norm(c) === nc)) return true;
+  if (myLabs.length && myLabs.some(l => norm(l) === nl)) return true;
+  if (cfg.matchMode === "exact" && (myCorps.length > 0 || myLabs.length > 0)) return false;
+  const keys = (cfg.myKeys || []).map(norm).filter(Boolean);
+  if (!keys.length) return false;
+  const t = nc + " | " + nl;
+  return keys.some(k => t.includes(k));
+}
+
+function makeMineChecker(cfg = DEFAULT_CONFIG) {
+  const corpSet = new Set((cfg.myCorps || []).map(norm).filter(Boolean));
+  const labSet = new Set((cfg.myLabs || []).map(norm).filter(Boolean));
+  const exactOnly = cfg.matchMode === "exact" && (corpSet.size > 0 || labSet.size > 0);
+  const keys = exactOnly ? [] : (cfg.myKeys || []).map(norm).filter(Boolean);
+  const cache = new Map();
+  return (corp, lab) => {
+    const ck = `${corp}\0${lab}`;
+    const hit = cache.get(ck);
+    if (hit !== undefined) return hit;
+    const nc = norm(corp);
+    const nl = norm(lab);
+    let res = false;
+    if (corpSet.size && corpSet.has(nc)) res = true;
+    else if (labSet.size && labSet.has(nl)) res = true;
+    else if (!exactOnly && keys.length) {
+      const t = nc + " | " + nl;
+      for (let i = 0; i < keys.length; i++) {
+        if (t.includes(keys[i])) {
+          res = true;
+          break;
+        }
+      }
+    }
+    cache.set(ck, res);
+    return res;
+  };
+}
+
+function sumIdx(arr, idxs) {
+  let s = 0;
+  for (let i = 0; i < idxs.length; i++) s += arr[idxs[i]];
+  return s;
+}
+
+function isMine(corp, lab) {
+  return checkIsMine(corp, lab, DEFAULT_CONFIG);
+}
+
+function fmt(n) {
+  if (n == null || isNaN(n)) return "—";
+  const a = Math.abs(n);
+  if (a >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (a >= 1e3) return (n / 1e3).toFixed(1) + "K";
+  return Math.round(n).toLocaleString("es-VE");
+}
+const fmtUSD = n => n == null || isNaN(n) ? "—" : (n < 0 ? "-$" : "$") + fmt(Math.abs(n));
+const fmtMetric = (n, metric) => metric === "value" ? fmtUSD(n) : fmt(n);
+const metricUnit = metric => metric === "value" ? "USD" : "uds";
+const fmtPrice = p => p == null ? "—" : "$" + p.toFixed(2);
+const pct = n => ((n || 0) * 100).toFixed(1) + "%";
+const fmtGrowth = g => g == null ? "—" : (g > 0 ? "+" : "") + (g * 100).toFixed(1) + "%";
+const fmtPts = d => d == null ? "—" : (d > 0 ? "+" : "") + (d * 100).toFixed(1) + " pts";
+const fmtIE = ie => ie == null ? "—" : Math.round(ie).toString();
+const goodBad = (v, pivot = 0) => v == null ? MD.outline : v > pivot ? MD.primary : v < pivot ? MD.error : MD.onSurfaceVariant;
+
+function getMedalColor(p) {
+  return p === 1 ? MD.gold : p === 2 ? MD.silver : p === 3 ? MD.bronze : MD.outline;
+}
+
+function toNum(v) {
+  if (v == null || v === "") return 0;
+  const n = parseFloat(String(v).replace(/,/g, ""));
+  return isNaN(n) ? 0 : n;
+}
+
+const MONTHS_ES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+function labelOfMonth(mk) {
+  if (mk.startsWith("#")) return "M" + (parseInt(mk.slice(1)) + 1);
+  const [y, m] = mk.split("-");
+  return `${MONTHS_ES[parseInt(m) - 1]} ${y.slice(2)}`;
+}
+
+function parseMonthColumns(fields) {
+  const low = f => f.toLowerCase().replace(/[\n\r]/g, " ");
+  const dateOf = f => {
+    const m = f.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? `${m[3]}-${m[1].padStart(2, "0")}` : null;
+  };
+  const unitF = fields.filter(f => low(f).includes("sales units"));
+  let valueF = fields.filter(f => low(f).includes("sales value"));
+  const usd = valueF.filter(f => low(f).includes("usd"));
+  if (usd.length) valueF = usd;
+  const tag = arr => arr.map((f, i) => ({
+    f,
+    mk: dateOf(f) || `#${String(i).padStart(3, "0")}`
+  }));
+  const u = tag(unitF),
+    v = tag(valueF);
+  const mks = [...new Set([...u, ...v].map(c => c.mk))].sort();
+  const idx = new Map(mks.map((k, i) => [k, i]));
+  return {
+    months: mks.map(mk => ({
+      mk,
+      label: labelOfMonth(mk)
+    })),
+    unitCols: u.map(c => ({
+      f: c.f,
+      i: idx.get(c.mk)
+    })),
+    valueCols: v.map(c => ({
+      f: c.f,
+      i: idx.get(c.mk)
+    }))
+  };
+}
+
+function resolvePeriod(months, period = "mat") {
+  const n = months ? months.length : 0;
+  if (!n) {
+    return {
+      period,
+      curIdx: [],
+      prevIdx: [],
+      hasPrev: false,
+      monthsCount: 0,
+      short: "MAT",
+      label: "",
+      desc: "período actual",
+      reqHint: "24 meses"
+    };
+  }
+  const mkToIdx = new Map(months.map((m, i) => [m.mk, i]));
+  const prevOf = idx => {
+    const mk = months[idx]?.mk || "";
+    if (/^\d{4}-\d{2}$/.test(mk)) {
+      const [y, mm] = mk.split("-");
+      const p = mkToIdx.get(`${parseInt(y, 10) - 1}-${mm}`);
+      return p !== undefined ? p : -1;
+    }
+    return idx >= 12 ? idx - 12 : -1;
+  };
+  const range = (a, b) => {
+    const out = [];
+    for (let i = a; i < b; i++) out.push(i);
+    return out;
+  };
+  const mapPrev = idxs => {
+    const out = [];
+    for (let i = 0; i < idxs.length; i++) {
+      const p = prevOf(idxs[i]);
+      if (p < 0) return [];
+      out.push(p);
+    }
+    return out;
+  };
+  const last = months[n - 1];
+  if (period === "ytd") {
+    let curIdx = [];
+    if (/^\d{4}-\d{2}$/.test(last.mk)) {
+      const yr = last.mk.slice(0, 4) + "-";
+      for (let i = 0; i < n; i++) if (months[i].mk.startsWith(yr)) curIdx.push(i);
+    } else {
+      const len = (n - 1) % 12 + 1;
+      curIdx = range(n - len, n);
+    }
+    const prevIdx = mapPrev(curIdx);
+    const hasPrev = curIdx.length > 0 && prevIdx.length === curIdx.length;
+    const cLen = curIdx.length;
+    const curRange = cLen > 1 ? `${months[curIdx[0]].label}–${last.label}` : last.label;
+    return {
+      period,
+      curIdx,
+      prevIdx,
+      hasPrev,
+      monthsCount: cLen,
+      short: "YTD",
+      label: hasPrev ? `YTD ${last.label} (${cLen}m) vs ${months[prevIdx[prevIdx.length - 1]].label}` : `YTD ${curRange} (${cLen}m)`,
+      desc: `YTD (${cLen} ${cLen === 1 ? "mes" : "meses"})`,
+      reqHint: "el mismo período del año anterior"
+    };
+  }
+  if (period === "qtr") {
+    const len = Math.min(3, n);
+    const curIdx = range(n - len, n);
+    const prevIdx = mapPrev(curIdx);
+    const hasPrev = len === 3 && prevIdx.length === 3;
+    const curRange = len > 1 ? `${months[curIdx[0]].label}–${last.label}` : last.label;
+    const prevRange = hasPrev ? `${months[prevIdx[0]].label}–${months[prevIdx[prevIdx.length - 1]].label}` : "";
+    return {
+      period,
+      curIdx,
+      prevIdx,
+      hasPrev,
+      monthsCount: len,
+      short: "Trim.",
+      label: hasPrev ? `Trim. ${curRange} vs ${prevRange}` : `Trim. ${curRange} (${len}m)`,
+      desc: `últimos ${len} meses`,
+      reqHint: "15 meses"
+    };
+  }
+  if (period === "mth") {
+    const curIdx = [n - 1];
+    const prevIdx = mapPrev(curIdx);
+    const hasPrev = prevIdx.length === 1;
+    return {
+      period,
+      curIdx,
+      prevIdx,
+      hasPrev,
+      monthsCount: 1,
+      short: "Mes",
+      label: hasPrev ? `Mes ${last.label} vs ${months[prevIdx[0]].label}` : `Mes ${last.label}`,
+      desc: `mes ${last.label}`,
+      reqHint: "13 meses"
+    };
+  }
+  const len = Math.min(12, n);
+  const curIdx = range(n - len, n);
+  const prevIdx = mapPrev(curIdx);
+  const hasPrev = len === 12 && prevIdx.length === 12;
+  return {
+    period: "mat",
+    curIdx,
+    prevIdx,
+    hasPrev,
+    monthsCount: len,
+    short: "MAT",
+    label: hasPrev ? `MAT ${last.label} vs MAT ${months[prevIdx[prevIdx.length - 1]].label}` : `MAT ${last.label} (${len} meses)`,
+    desc: len === 12 ? "últimos 12 meses" : `últimos ${len} meses`,
+    reqHint: "24 meses"
+  };
+}
+
+function trendCalc(monthly, threshold = 3) {
+  if (!monthly || monthly.length < 4) return {
+    dir: "stable",
+    pct: 0
+  };
+  const h = Math.floor(monthly.length / 2);
+  let a = 0,
+    b = 0;
+  for (let i = 0; i < monthly.length; i++) i < h ? a += monthly[i] : b += monthly[i];
+  if (a === 0) return {
+    dir: b > 0 ? "up" : "stable",
+    pct: 0
+  };
+  const p = (b - a) / a * 100;
+  return {
+    dir: p > threshold ? "up" : p < -threshold ? "down" : "stable",
+    pct: p
+  };
+}
+
+function presOf(r) {
+  return `${r.packConcentration || "s/c"}${r.packVolume ? " · " + r.packVolume : ""}${r.packSize ? " x " + r.packSize : ""}`;
+}
+function keyOf(r, rankBy) {
+  return rankBy === "sku" ? `${r.laboratory}|${r.product}|${r.pack}` : rankBy === "product" ? `${r.laboratory}|${r.product}` : r.laboratory;
+}
+function nameOf(r, rankBy) {
+  return rankBy === "sku" ? `${r.product} [${r.pack}]` : rankBy === "product" ? r.product : r.laboratory;
+}
+
+function derive(cur, prev, uCur, vCur, mCur, mPrev, mktPrice) {
+  const share = mCur > 0 ? cur / mCur : 0;
+  const sharePrev = mPrev > 0 ? prev / mPrev : null;
+  const growth = prev > 0 ? cur / prev - 1 : null;
+  const ie = sharePrev > 0 ? share / sharePrev * 100 : null;
+  const price = uCur > 0 && vCur > 0 ? vCur / uCur : null;
+  const priceRel = price && mktPrice ? price / mktPrice * 100 : null;
+  const isNew = prev === 0 && mPrev > 0 && cur > 0;
+  return {
+    share,
+    sharePrev,
+    growth,
+    ie,
+    price,
+    priceRel,
+    isNew
+  };
+}
+
+function rankRows(rows, {
+  scope,
+  rankBy,
+  metric,
+  pass = PASS_ALL,
+  n,
+  withMonthly = true,
+  withFiltered = true,
+  periodSpec
+}) {
+  const isV = metric === "value";
+  const curIdx = periodSpec ? periodSpec.curIdx : null;
+  const prevIdx = periodSpec && periodSpec.hasPrev ? periodSpec.prevIdx : null;
+  const cLen = curIdx ? curIdx.length : 0;
+  const pLen = prevIdx ? prevIdx.length : 0;
+  const map = new Map();
+  const filtered = withFiltered ? [] : null;
+  const monthly = withMonthly ? new Array(n).fill(0) : null;
+  let mCur = 0,
+    mPrev = 0,
+    mU = 0,
+    mV = 0,
+    iCur = 0,
+    iPrev = 0,
+    iU = 0,
+    iV = 0;
+  for (let ri = 0; ri < rows.length; ri++) {
+    const r = rows[ri];
+    if (scope !== NAT && r.region !== scope) continue;
+    if (!pass(r)) continue;
+    let uCur = 0,
+      vCur = 0,
+      uPrev = 0,
+      vPrev = 0;
+    if (curIdx) {
+      const uArr = r.units,
+        vArr = r.value;
+      for (let j = 0; j < cLen; j++) {
+        const idx = curIdx[j];
+        uCur += uArr[idx];
+        vCur += vArr[idx];
+      }
+      if (pLen) {
+        for (let j = 0; j < pLen; j++) {
+          const idx = prevIdx[j];
+          uPrev += uArr[idx];
+          vPrev += vArr[idx];
+        }
+      }
+    } else {
+      uCur = r.uCur || 0;
+      vCur = r.vCur || 0;
+      uPrev = r.uPrev || 0;
+      vPrev = r.vPrev || 0;
+    }
+    if (withFiltered) {
+      filtered.push({
+        ...r,
+        uCur,
+        vCur,
+        uPrev,
+        vPrev
+      });
+    }
+    const cur = isV ? vCur : uCur,
+      prev = isV ? vPrev : uPrev;
+    mCur += cur;
+    mPrev += prev;
+    mU += uCur;
+    mV += vCur;
+    if (r.isMine) {
+      iCur += cur;
+      iPrev += prev;
+      iU += uCur;
+      iV += vCur;
+    }
+    const k = keyOf(r, rankBy);
+    let a = map.get(k);
+    if (!a) {
+      a = {
+        key: k,
+        name: nameOf(r, rankBy),
+        product: r.product,
+        laboratory: r.laboratory,
+        corporation: r.corporation,
+        pack: r.pack,
+        productTypeClass: r.productTypeClass,
+        isMine: false,
+        cur: 0,
+        prev: 0,
+        uCur: 0,
+        vCur: 0,
+        monthly: withMonthly ? new Array(n).fill(0) : null
+      };
+      map.set(k, a);
+    }
+    if (r.isMine) a.isMine = true;
+    a.cur += cur;
+    a.prev += prev;
+    a.uCur += uCur;
+    a.vCur += vCur;
+    if (withMonthly) {
+      const src = isV ? r.value : r.units;
+      for (let i = 0; i < n; i++) {
+        a.monthly[i] += src[i];
+        monthly[i] += src[i];
+      }
+    }
+  }
+  const mktPrice = mU > 0 && mV > 0 ? mV / mU : null;
+  const items = [...map.values()].filter(a => a.cur > 0).sort((a, b) => b.cur - a.cur);
+  for (const a of items) Object.assign(a, derive(a.cur, a.prev, a.uCur, a.vCur, mCur, mPrev, mktPrice));
+  const mine = iCur > 0 || iPrev > 0 ? {
+    cur: iCur,
+    prev: iPrev,
+    uCur: iU,
+    vCur: iV,
+    ...derive(iCur, iPrev, iU, iV, mCur, mPrev, mktPrice)
+  } : null;
+  return {
+    items,
+    filtered,
+    monthly,
+    mine,
+    mkt: {
+      cur: mCur,
+      prev: mPrev,
+      growth: mPrev > 0 ? mCur / mPrev - 1 : null,
+      price: mktPrice
+    }
+  };
+}
+
+function downloadCSV(filename, rows, sep = ";") {
+  const rx = sep === "," ? /[,"\n]/ : /[;"\n]/;
+  const esc = v => {
+    const s = String(v ?? "");
+    return rx.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = "\ufeff" + rows.map(r => r.map(esc).join(sep)).join("\n");
+  const url = URL.createObjectURL(new Blob([csv], {
+    type: "text/csv;charset=utf-8"
+  }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const dec = (v, d = 2, sep = ";") => v == null ? "" : sep === "," ? Number(v).toFixed(d) : Number(v).toFixed(d).replace(".", ",");
+
+function Logo({
+  size = 40
+}) {
+  return React.createElement("svg", {
+    width: size,
+    height: size,
+    viewBox: "0 0 48 48",
+    "aria-hidden": "true",
+    style: {
+      flexShrink: 0
+    }
+  }, React.createElement("rect", {
+    width: "48",
+    height: "48",
+    rx: "14",
+    fill: MD.primaryContainer
+  }), React.createElement("rect", {
+    x: "10",
+    y: "26",
+    width: "6",
+    height: "12",
+    rx: "3",
+    fill: MD.primary,
+    opacity: ".45"
+  }), React.createElement("rect", {
+    x: "21",
+    y: "20",
+    width: "6",
+    height: "18",
+    rx: "3",
+    fill: MD.primary,
+    opacity: ".7"
+  }), React.createElement("rect", {
+    x: "32",
+    y: "14",
+    width: "6",
+    height: "24",
+    rx: "3",
+    fill: MD.primary
+  }), React.createElement("path", {
+    d: "M9 21 L19 14 L27 17 L38 8",
+    stroke: MD.tertiary,
+    strokeWidth: "3",
+    fill: "none",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }), React.createElement("circle", {
+    cx: "38",
+    cy: "8",
+    r: "3",
+    fill: MD.tertiary
+  }));
+}
+
+function MdIcon({
+  name,
+  style,
+  fill = false,
+  className = ""
+}) {
+  return React.createElement("span", {
+    "aria-hidden": "true",
+    className: `material-symbols-outlined ${className}`,
+    style: {
+      fontSize: "inherit",
+      lineHeight: 1,
+      width: "1em",
+      height: "1em",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      verticalAlign: "middle",
+      userSelect: "none",
+      flexShrink: 0,
+      fontVariationSettings: `'FILL' ${fill ? 1 : 0}`,
+      ...style
+    }
+  }, name);
+}
+
+function Highlight({
+  text,
+  tokens
+}) {
+  const t = tokens && tokens[0];
+  if (!t) return text;
+  const chars = [...String(text)];
+  const n = chars.map(c => c.normalize("NFD").replace(MARKS, "").toLowerCase().charAt(0) || c).join("");
+  const i = n.indexOf(t);
+  if (i < 0) return text;
+  return React.createElement(React.Fragment, null, chars.slice(0, i).join(""), React.createElement("mark", {
+    className: "hl"
+  }, chars.slice(i, i + t.length).join("")), chars.slice(i + t.length).join(""));
+}
+
+function MedalBadge({
+  pos,
+  size = "md"
+}) {
+  const c = getMedalColor(pos);
+  const s = {
+    xs: 26,
+    sm: 32,
+    md: 40,
+    lg: 52
+  }[size];
+  const f = {
+    xs: 11,
+    sm: 12,
+    md: 14,
+    lg: 19
+  }[size];
+  return React.createElement("div", {
+    className: "anim-scale",
+    style: {
+      width: s,
+      height: s,
+      borderRadius: 999,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontWeight: 800,
+      fontSize: f,
+      color: c,
+      background: `${c}14`,
+      border: `2px solid ${c}`,
+      flexShrink: 0,
+      position: "relative"
+    }
+  }, React.createElement("span", {
+    style: {
+      zIndex: 2,
+      position: "relative"
+    }
+  }, pos), pos <= 3 && size !== "xs" && React.createElement(MdIcon, {
+    name: pos === 1 ? "workspace_premium" : pos === 2 ? "stars" : "military_tech",
+    fill: true,
+    style: {
+      position: "absolute",
+      fontSize: s * 0.7,
+      opacity: 0.16,
+      zIndex: 1,
+      top: "50%",
+      left: "50%",
+      transform: "translate(-50%, -50%)"
+    }
+  }));
+}
+
+function MdCard({
+  children,
+  variant = "outlined",
+  style,
+  className = "",
+  animate = true
+}) {
+  const variants = {
+    elevated: {
+      background: MD.surfaceContainerLow,
+      boxShadow: "var(--elev-1)",
+      border: "none"
+    },
+    filled: {
+      background: MD.surfaceContainerHighest,
+      border: "none"
+    },
+    outlined: {
+      background: MD.surfaceContainerLowest,
+      border: `1px solid ${MD.outlineVariant}`
+    }
+  };
+  return React.createElement("div", {
+    className: `${animate ? "anim-fade" : ""} ${className}`,
+    style: {
+      borderRadius: 20,
+      padding: 20,
+      display: "flex",
+      flexDirection: "column",
+      gap: 14,
+      minWidth: 0,
+      ...variants[variant],
+      ...style
+    }
+  }, children);
+}
+
+function MdButton({
+  children,
+  onClick,
+  variant = "filled",
+  compact,
+  style: sx,
+  title,
+  disabled,
+  ariaLabel
+}) {
+  const v = {
+    filled: {
+      background: MD.primary,
+      color: MD.onPrimary,
+      border: "none"
+    },
+    tonal: {
+      background: MD.secondaryContainer,
+      color: MD.onSecondaryContainer,
+      border: "none"
+    },
+    outlined: {
+      background: "transparent",
+      color: MD.primary,
+      border: `1px solid ${MD.outlineVariant}`
+    },
+    text: {
+      background: "transparent",
+      color: MD.primary,
+      border: "none"
+    }
+  }[variant];
+  return React.createElement("button", {
+    className: "sl",
+    onClick: onClick,
+    title: title,
+    "aria-label": ariaLabel,
+    disabled: disabled,
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: compact ? 6 : 8,
+      minHeight: compact ? 32 : 40,
+      padding: compact ? "0 12px" : "0 22px",
+      borderRadius: 999,
+      fontSize: compact ? 12 : 14,
+      fontWeight: 600,
+      letterSpacing: "0.1px",
+      whiteSpace: "nowrap",
+      ...v,
+      ...sx
+    }
+  }, children);
+}
+
+function MdSegmented({
+  options,
+  value,
+  onChange,
+  dense,
+  fullWidth
+}) {
+  const h = dense ? 32 : 40;
+  return React.createElement("div", {
+    role: "radiogroup",
+    style: fullWidth ? {
+      display: "grid",
+      gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
+      width: "100%",
+      borderRadius: 999,
+      overflow: "hidden",
+      border: `1px solid ${MD.outline}`,
+      background: MD.surfaceContainerLowest,
+      flexShrink: 0
+    } : {
+      display: "inline-flex",
+      width: "fit-content",
+      maxWidth: "100%",
+      alignSelf: "flex-start",
+      borderRadius: 999,
+      overflow: "hidden",
+      border: `1px solid ${MD.outline}`,
+      background: MD.surfaceContainerLowest,
+      flexShrink: 0
+    }
+  }, options.map(([v, label, icon], i) => {
+    const sel = value === v;
+    return React.createElement("button", {
+      key: v,
+      role: "radio",
+      "aria-checked": sel,
+      className: "sl",
+      onClick: () => onChange(v),
+      style: {
+        height: h,
+        minWidth: fullWidth ? 0 : 48,
+        padding: dense ? "0 12px" : "0 14px",
+        fontSize: 12,
+        fontWeight: 600,
+        border: "none",
+        borderRight: i < options.length - 1 ? `1px solid ${MD.outline}` : "none",
+        background: sel ? MD.secondaryContainer : "transparent",
+        color: sel ? MD.onSecondaryContainer : MD.onSurfaceVariant,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        whiteSpace: "nowrap",
+        overflow: "hidden"
+      }
+    }, React.createElement(MdIcon, {
+      name: sel ? "check" : icon,
+      style: {
+        fontSize: dense ? 16 : 18,
+        flexShrink: 0
+      }
+    }), React.createElement("span", {
+      style: {
+        overflow: "hidden",
+        textOverflow: "ellipsis"
+      }
+    }, label));
+  }));
+}
+
+function Popover({
+  anchorRef,
+  open,
+  onClose,
+  width = 280,
+  children,
+  label
+}) {
+  const ref = useRef(null);
+  const [pos, setPos] = useState(null);
+  useLayoutEffect(() => {
+    if (!open || !anchorRef.current) return;
+    const r = anchorRef.current.getBoundingClientRect();
+    const w = Math.min(width, window.innerWidth - 16);
+    setPos({
+      top: r.bottom + 6,
+      left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)),
+      width: w,
+      maxHeight: Math.max(220, Math.min(440, window.innerHeight - r.bottom - 16))
+    });
+  }, [open, width]);
+  useEffect(() => {
+    if (!open) return;
+    const inside = t => ref.current?.contains(t) || anchorRef.current?.contains(t);
+    const down = e => {
+      if (!inside(e.target)) onClose();
+    };
+    const key = e => {
+      if (e.key === "Escape") {
+        onClose();
+        anchorRef.current?.focus();
+      }
+    };
+    const scroll = e => {
+      if (!ref.current?.contains(e.target)) onClose();
+    };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key);
+    window.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      document.removeEventListener("mousedown", down);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [open, onClose]);
+  if (!open || !pos) return null;
+  return ReactDOM.createPortal(React.createElement("div", {
+    ref: ref,
+    role: "dialog",
+    "aria-label": label,
+    className: "anim-scale",
+    style: {
+      position: "fixed",
+      zIndex: 100,
+      top: pos.top,
+      left: pos.left,
+      width: pos.width,
+      maxHeight: pos.maxHeight,
+      display: "flex",
+      flexDirection: "column",
+      background: MD.surfaceContainer,
+      borderRadius: 16,
+      boxShadow: "var(--elev-3)",
+      transformOrigin: "top left",
+      overflow: "hidden"
+    }
+  }, children), document.body);
+}
+
+const ChipButton = forwardRef(function ChipButton({
+  icon,
+  label,
+  active,
+  onClick,
+  expanded,
+  title
+}, ref) {
+  return React.createElement("button", {
+    ref: ref,
+    className: "sl",
+    onClick: onClick,
+    title: title,
+    "aria-haspopup": "true",
+    "aria-expanded": !!expanded,
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      height: 32,
+      padding: "0 6px 0 10px",
+      borderRadius: 8,
+      flexShrink: 0,
+      border: `1px solid ${active ? "transparent" : MD.outlineVariant}`,
+      background: active ? MD.secondaryContainer : "transparent",
+      color: active ? MD.onSecondaryContainer : MD.onSurfaceVariant,
+      fontSize: 12,
+      fontWeight: 600,
+      whiteSpace: "nowrap"
+    }
+  }, React.createElement(MdIcon, {
+    name: icon,
+    fill: active,
+    style: {
+      fontSize: 18
+    }
+  }), React.createElement("span", {
+    style: {
+      maxWidth: 200,
+      overflow: "hidden",
+      textOverflow: "ellipsis"
+    }
+  }, label), React.createElement(MdIcon, {
+    name: "arrow_drop_down",
+    style: {
+      fontSize: 20,
+      transition: `transform 200ms ${MD.easing}`,
+      transform: expanded ? "rotate(180deg)" : "none"
+    }
+  }));
+});
+
+function MenuSearch({
+  value,
+  onChange,
+  placeholder
+}) {
+  return React.createElement("div", {
+    style: {
+      padding: "8px 8px 4px"
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      height: 36,
+      padding: "0 12px",
+      borderRadius: 999,
+      background: MD.surfaceContainerHighest
+    }
+  }, React.createElement(MdIcon, {
+    name: "search",
+    style: {
+      fontSize: 18,
+      color: MD.onSurfaceVariant
+    }
+  }), React.createElement("input", {
+    autoFocus: true,
+    value: value,
+    onChange: e => onChange(e.target.value),
+    placeholder: placeholder,
+    style: {
+      border: "none",
+      outline: "none",
+      background: "transparent",
+      flex: 1,
+      minWidth: 0,
+      fontSize: 13,
+      color: MD.onSurface
+    }
+  })));
+}
+
+function MenuItem({
+  selected,
+  onClick,
+  children,
+  multi,
+  sub,
+  icon
+}) {
+  return React.createElement("button", {
+    className: "sl",
+    role: multi ? "menuitemcheckbox" : "menuitemradio",
+    "aria-checked": selected,
+    onClick: onClick,
+    style: {
+      width: "100%",
+      minHeight: 40,
+      padding: "6px 12px",
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      border: "none",
+      borderRadius: 10,
+      textAlign: "left",
+      background: selected && !multi ? MD.secondaryContainer : "transparent",
+      color: selected && !multi ? MD.onSecondaryContainer : MD.onSurface,
+      fontSize: 13,
+      fontWeight: selected ? 700 : 500
+    }
+  }, multi ? React.createElement("span", {
+    style: {
+      width: 18,
+      height: 18,
+      borderRadius: 3,
+      flexShrink: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      border: `2px solid ${selected ? MD.primary : MD.onSurfaceVariant}`,
+      background: selected ? MD.primary : "transparent",
+      transition: `background 150ms ${MD.easing}`
+    }
+  }, selected && React.createElement(MdIcon, {
+    name: "check",
+    style: {
+      fontSize: 14,
+      color: MD.onPrimary
+    }
+  })) : icon ? React.createElement(MdIcon, {
+    name: icon,
+    fill: selected,
+    style: {
+      fontSize: 18,
+      color: selected ? MD.onSecondaryContainer : MD.onSurfaceVariant
+    }
+  }) : null, React.createElement("span", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, React.createElement("span", {
+    style: {
+      display: "block",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, children), sub && React.createElement("span", {
+    style: {
+      display: "block",
+      fontSize: 11,
+      fontWeight: 500,
+      color: MD.onSurfaceVariant
+    }
+  }, sub)), selected && !multi && React.createElement(MdIcon, {
+    name: "check",
+    style: {
+      fontSize: 18
+    }
+  }));
+}
+
+function SelectChip({
+  icon,
+  prefix,
+  value,
+  options,
+  onChange,
+  width = 280,
+  searchPlaceholder,
+  highlight
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setQ("");
+  }, []);
+  const cur = options.find(o => o.value === value);
+  const shown = q ? options.filter(o => norm(o.label).includes(norm(q))) : options;
+  return React.createElement(React.Fragment, null, React.createElement(ChipButton, {
+    ref: ref,
+    icon: cur?.icon || icon,
+    label: prefix ? React.createElement(React.Fragment, null, React.createElement("span", {
+      style: {
+        fontWeight: 500,
+        opacity: .8
+      }
+    }, prefix, ": "), cur?.label) : cur?.label,
+    active: highlight,
+    expanded: open,
+    onClick: () => open ? close() : setOpen(true)
+  }), React.createElement(Popover, {
+    anchorRef: ref,
+    open: open,
+    onClose: close,
+    width: width,
+    label: prefix
+  }, options.length > 8 && React.createElement(MenuSearch, {
+    value: q,
+    onChange: setQ,
+    placeholder: searchPlaceholder || "Buscar..."
+  }), React.createElement("div", {
+    style: {
+      overflowY: "auto",
+      padding: 6
+    }
+  }, shown.map(o => React.createElement(React.Fragment, {
+    key: o.value
+  }, React.createElement(MenuItem, {
+    selected: o.value === value,
+    icon: o.icon,
+    sub: o.sub,
+    onClick: () => {
+      onChange(o.value);
+      close();
+    }
+  }, o.label), o.divider && React.createElement("div", {
+    style: {
+      height: 1,
+      background: MD.outlineVariant,
+      margin: "4px 8px"
+    }
+  }))), !shown.length && React.createElement("div", {
+    style: {
+      padding: 16,
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      textAlign: "center"
+    }
+  }, "Sin resultados"))));
+}
+
+function FilterChip({
+  icon,
+  label,
+  options,
+  selected,
+  onChange
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setQ("");
+  }, []);
+  const all = useMemo(() => [...new Set([...options, ...selected])], [options, selected]);
+  if (!all.length) return null;
+  const shown = q ? all.filter(o => norm(o).includes(norm(q))) : all;
+  const toggle = o => onChange(selected.includes(o) ? selected.filter(s => s !== o) : [...selected, o]);
+  const chipLabel = selected.length === 0 ? label : selected.length === 1 ? React.createElement(React.Fragment, null, React.createElement("span", {
+    style: {
+      fontWeight: 500,
+      opacity: .8
+    }
+  }, label, ": "), selected[0]) : React.createElement(React.Fragment, null, label, " ", React.createElement("span", {
+    style: {
+      padding: "0 6px",
+      borderRadius: 999,
+      background: MD.primary,
+      color: MD.onPrimary,
+      fontSize: 10
+    }
+  }, selected.length));
+  return React.createElement(React.Fragment, null, React.createElement(ChipButton, {
+    ref: ref,
+    icon: icon,
+    label: chipLabel,
+    active: selected.length > 0,
+    expanded: open,
+    onClick: () => open ? close() : setOpen(true)
+  }), React.createElement(Popover, {
+    anchorRef: ref,
+    open: open,
+    onClose: close,
+    width: 260,
+    label: label
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: "10px 12px 2px 16px"
+    }
+  }, React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 800,
+      color: MD.onSurfaceVariant,
+      textTransform: "uppercase",
+      letterSpacing: ".5px"
+    }
+  }, label), selected.length > 0 && React.createElement("button", {
+    className: "sl",
+    onClick: () => onChange([]),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: MD.primary,
+      fontSize: 12,
+      fontWeight: 700,
+      padding: "4px 10px",
+      borderRadius: 999
+    }
+  }, "Limpiar")), all.length > 8 && React.createElement(MenuSearch, {
+    value: q,
+    onChange: setQ,
+    placeholder: `Buscar ${label.toLowerCase()}...`
+  }), React.createElement("div", {
+    style: {
+      overflowY: "auto",
+      padding: 6
+    }
+  }, shown.map(o => React.createElement(MenuItem, {
+    key: o,
+    multi: true,
+    selected: selected.includes(o),
+    onClick: () => toggle(o)
+  }, o)), !shown.length && React.createElement("div", {
+    style: {
+      padding: 16,
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      textAlign: "center"
+    }
+  }, "Sin resultados")), React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "flex-end",
+      padding: "6px 8px 8px",
+      borderTop: `1px solid ${MD.outlineVariant}80`
+    }
+  }, React.createElement(MdButton, {
+    variant: "text",
+    compact: true,
+    onClick: close
+  }, "Listo"))));
+}
+
+const RANK_OPTIONS = [{
+  value: "product",
+  label: "Producto",
+  icon: "medication",
+  sub: "Consolida dosis y empaques"
+}, {
+  value: "sku",
+  label: "SKU",
+  icon: "inventory_2",
+  sub: "Producto + presentación exacta"
+}, {
+  value: "laboratory",
+  label: "Laboratorio",
+  icon: "domain",
+  sub: "Consolidado por fabricante"
+}];
+
+function Toolbar({
+  regionOptions,
+  scope,
+  setScope,
+  period,
+  setPeriod,
+  metric,
+  setMetric,
+  hasValue,
+  rankBy,
+  setRankBy,
+  filters,
+  onClearFilters,
+  periodLabel
+}) {
+  const nFilters = filters ? filters.reduce((s, f) => s + f.selected.length, 0) : 0;
+  return React.createElement("div", {
+    style: {
+      borderTop: `1px solid ${MD.outlineVariant}55`
+    }
+  }, React.createElement("div", {
+    className: "toolbar-scroll",
+    style: {
+      maxWidth: 1280,
+      margin: "0 auto",
+      padding: "8px 20px",
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      overflowX: "auto",
+      scrollbarWidth: "none"
+    }
+  }, React.createElement(SelectChip, {
+    icon: "location_on",
+    value: scope,
+    options: regionOptions,
+    onChange: setScope,
+    width: 300,
+    searchPlaceholder: "Buscar región...",
+    highlight: scope !== NAT
+  }), React.createElement(SelectChip, {
+    icon: "calendar_month",
+    prefix: "Período",
+    value: period,
+    options: PERIOD_OPTIONS,
+    onChange: setPeriod,
+    width: 285,
+    highlight: period !== "mat"
+  }), hasValue && React.createElement(MdSegmented, {
+    dense: true,
+    value: metric,
+    onChange: setMetric,
+    options: [["units", "Unidades", "numbers"], ["value", "USD", "payments"]]
+  }), React.createElement(SelectChip, {
+    icon: "stacked_bar_chart",
+    prefix: "Ver por",
+    value: rankBy,
+    options: RANK_OPTIONS,
+    onChange: setRankBy,
+    width: 280
+  }), filters && filters.length > 0 && React.createElement(React.Fragment, null, React.createElement("div", {
+    style: {
+      width: 1,
+      height: 20,
+      background: MD.outlineVariant,
+      flexShrink: 0,
+      margin: "0 4px"
+    }
+  }), React.createElement(MdIcon, {
+    name: "filter_list",
+    style: {
+      fontSize: 18,
+      color: MD.onSurfaceVariant
+    }
+  }), filters.map(f => React.createElement(FilterChip, {
+    key: f.key,
+    icon: f.icon,
+    label: f.label,
+    options: f.options,
+    selected: f.selected,
+    onChange: f.onChange
+  })), nFilters > 0 && React.createElement("button", {
+    className: "sl",
+    onClick: onClearFilters,
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 4,
+      height: 32,
+      padding: "0 10px",
+      border: "none",
+      borderRadius: 999,
+      background: "transparent",
+      color: MD.error,
+      fontSize: 12,
+      fontWeight: 700,
+      flexShrink: 0,
+      whiteSpace: "nowrap"
+    }
+  }, React.createElement(MdIcon, {
+    name: "filter_alt_off",
+    style: {
+      fontSize: 16
+    }
+  }), " Limpiar (", nFilters, ")")), React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 8
+    }
+  }), periodLabel && React.createElement("span", {
+    className: "hide-md",
+    style: {
+      fontSize: 11,
+      fontWeight: 600,
+      color: MD.onSurfaceVariant,
+      whiteSpace: "nowrap",
+      display: "flex",
+      alignItems: "center",
+      gap: 4
+    }
+  }, React.createElement(MdIcon, {
+    name: "calendar_month",
+    style: {
+      fontSize: 15
+    }
+  }), periodLabel)));
+}
+
+function MdTabs({
+  value,
+  onChange,
+  tabs
+}) {
+  return React.createElement("div", {
+    role: "tablist",
+    style: {
+      display: "flex",
+      borderBottom: `1px solid ${MD.outlineVariant}`,
+      gap: 4,
+      overflowX: "auto"
+    }
+  }, tabs.map(([v, label, icon, badge]) => {
+    const sel = v === value;
+    return React.createElement("button", {
+      key: v,
+      role: "tab",
+      "aria-selected": sel,
+      className: "sl",
+      onClick: () => onChange(v),
+      style: {
+        border: "none",
+        background: "transparent",
+        color: sel ? MD.primary : MD.onSurfaceVariant,
+        height: 48,
+        padding: "0 20px",
+        fontSize: 14,
+        fontWeight: 700,
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        borderRadius: "12px 12px 0 0",
+        position: "relative",
+        whiteSpace: "nowrap"
+      }
+    }, React.createElement(MdIcon, {
+      name: icon,
+      fill: sel,
+      style: {
+        fontSize: 20
+      }
+    }), label, badge != null && React.createElement("span", {
+      style: {
+        fontSize: 10,
+        padding: "1px 7px",
+        borderRadius: 999,
+        background: sel ? MD.primary : MD.surfaceContainerHigh,
+        color: sel ? MD.onPrimary : MD.onSurfaceVariant
+      }
+    }, badge), React.createElement("span", {
+      style: {
+        position: "absolute",
+        left: 12,
+        right: 12,
+        bottom: 0,
+        height: 3,
+        borderRadius: "3px 3px 0 0",
+        background: MD.primary,
+        transform: `scaleX(${sel ? 1 : 0})`,
+        transition: `transform 300ms ${MD.easingEmphasized}`
+      }
+    }));
+  }));
+}
+
+function MdKPI({
+  label,
+  value,
+  icon,
+  color = MD.primary,
+  sub,
+  badge,
+  delay = 0,
+  help
+}) {
+  return React.createElement(MdCard, {
+    variant: "elevated",
+    style: {
+      gap: 4,
+      padding: "14px 16px",
+      borderRadius: 16,
+      animationDelay: `${delay * 60}ms`,
+      background: `linear-gradient(135deg, color-mix(in srgb, ${color} 9%, ${MD.surfaceContainerLowest}) 0%, ${MD.surfaceContainerLow} 100%)`
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8
+    }
+  }, React.createElement("span", {
+    title: help,
+    style: {
+      fontSize: 11,
+      color: MD.onSurfaceVariant,
+      fontWeight: 700,
+      textTransform: "uppercase",
+      letterSpacing: "0.6px",
+      display: "flex",
+      alignItems: "center",
+      gap: 4,
+      cursor: help ? "help" : "default"
+    }
+  }, label, help && React.createElement(MdIcon, {
+    name: "help",
+    style: {
+      fontSize: 13,
+      opacity: .7
+    }
+  })), React.createElement("div", {
+    style: {
+      width: 30,
+      height: 30,
+      borderRadius: 10,
+      background: `color-mix(in srgb, ${color} 16%, transparent)`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: icon,
+    fill: true,
+    style: {
+      color,
+      fontSize: 18
+    }
+  }))), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "baseline",
+      gap: 8,
+      flexWrap: "wrap"
+    }
+  }, React.createElement("span", {
+    className: "num",
+    style: {
+      fontSize: 24,
+      fontWeight: 800,
+      color: MD.onSurface,
+      letterSpacing: "-0.5px"
+    }
+  }, value), badge && badge.text && React.createElement("span", {
+    style: {
+      fontSize: 12,
+      fontWeight: 800,
+      display: "flex",
+      alignItems: "center",
+      gap: 2,
+      padding: "2px 8px",
+      borderRadius: 8,
+      color: badge.good == null ? MD.onSurfaceVariant : badge.good ? MD.onPrimaryContainer : MD.onErrorContainer,
+      background: badge.good == null ? MD.surfaceContainerHigh : badge.good ? MD.primaryContainer : MD.errorContainer
+    }
+  }, badge.good != null && React.createElement(MdIcon, {
+    name: badge.good ? "trending_up" : "trending_down",
+    style: {
+      fontSize: 14
+    }
+  }), badge.text)), sub && React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: MD.onSurfaceVariant,
+      fontWeight: 500,
+      lineHeight: 1.35
+    }
+  }, sub));
+}
+
+function IEChip({
+  ie,
+  isNew,
+  size = 12,
+  ieTarget = 100
+}) {
+  if (isNew) return React.createElement("span", {
+    style: {
+      fontSize: size - 1,
+      fontWeight: 800,
+      padding: "2px 8px",
+      borderRadius: 999,
+      background: MD.tertiaryContainer,
+      color: MD.onTertiaryContainer
+    }
+  }, "Nuevo");
+  if (ie == null) return React.createElement("span", {
+    style: {
+      fontSize: size,
+      color: MD.outline
+    }
+  }, "—");
+  const good = ie >= ieTarget;
+  return React.createElement("span", {
+    className: "num",
+    style: {
+      fontSize: size,
+      fontWeight: 800,
+      padding: "2px 8px",
+      borderRadius: 999,
+      background: good ? MD.primaryContainer : MD.errorContainer,
+      color: good ? MD.onPrimaryContainer : MD.onErrorContainer
+    }
+  }, fmtIE(ie));
+}
+
+function UploadScreen({
+  onFile,
+  loading,
+  progress,
+  rowCount,
+  isEngineReady,
+  onLoadDemo,
+  error,
+  brandName,
+  onOpenSettings
+}) {
+  const ref = useRef(null);
+  const [drag, setDrag] = useState(false);
+  if (loading) {
+    return React.createElement("div", {
+      style: {
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: MD.background
+      }
+    }, React.createElement("div", {
+      className: "anim-fade",
+      style: {
+        textAlign: "center",
+        maxWidth: 380
+      },
+      role: "status",
+      "aria-live": "polite"
+    }, React.createElement("div", {
+      style: {
+        position: "relative",
+        width: 140,
+        height: 140,
+        margin: "0 auto 28px"
+      }
+    }, React.createElement("svg", {
+      viewBox: "0 0 100 100",
+      style: {
+        width: "100%",
+        height: "100%"
+      }
+    }, React.createElement("circle", {
+      cx: "50",
+      cy: "50",
+      r: "42",
+      fill: "none",
+      stroke: MD.surfaceContainerHigh,
+      strokeWidth: "7"
+    }), React.createElement("circle", {
+      cx: "50",
+      cy: "50",
+      r: "42",
+      fill: "none",
+      stroke: "url(#grad)",
+      strokeWidth: "7",
+      strokeDasharray: `${progress * 2.64} 264`,
+      strokeLinecap: "round",
+      transform: "rotate(-90 50 50)",
+      style: {
+        transition: `stroke-dasharray 300ms ${MD.easing}`
+      }
+    }), React.createElement("defs", null, React.createElement("linearGradient", {
+      id: "grad",
+      x1: "0%",
+      y1: "0%",
+      x2: "100%",
+      y2: "0%"
+    }, React.createElement("stop", {
+      offset: "0%",
+      stopColor: MD.primary
+    }), React.createElement("stop", {
+      offset: "100%",
+      stopColor: MD.tertiary
+    })))), React.createElement("div", {
+      style: {
+        position: "absolute",
+        inset: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center"
+      }
+    }, React.createElement("span", {
+      className: "num",
+      style: {
+        fontSize: 26,
+        fontWeight: 800,
+        color: MD.primary
+      }
+    }, Math.round(progress), "%"))), React.createElement("h2", {
+      style: {
+        fontSize: 22,
+        color: MD.onSurface,
+        marginBottom: 8
+      }
+    }, "Procesando datos"), React.createElement("p", {
+      style: {
+        fontSize: 14,
+        color: MD.onSurfaceVariant
+      }
+    }, rowCount > 0 ? `${fmt(rowCount)} filas procesadas` : "Iniciando lectura...")));
+  }
+  const open = () => isEngineReady && ref.current?.click();
+  return React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      background: MD.background,
+      padding: 20,
+      position: "relative"
+    }
+  }, onOpenSettings && React.createElement("div", {
+    style: {
+      position: "fixed",
+      top: 16,
+      right: 20,
+      zIndex: 30
+    }
+  }, React.createElement(MdButton, {
+    variant: "outlined",
+    compact: true,
+    onClick: onOpenSettings,
+    title: "Configurar laboratorios, corporaciones y parámetros"
+  }, React.createElement(MdIcon, {
+    name: "settings",
+    style: {
+      fontSize: 18
+    }
+  }), " Configuración")), React.createElement("div", {
+    className: "anim-fade",
+    style: {
+      textAlign: "center",
+      maxWidth: 500,
+      width: "100%"
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "center",
+      marginBottom: 20
+    }
+  }, React.createElement(Logo, {
+    size: 76
+  })), React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: MD.primary,
+      letterSpacing: "3px",
+      textTransform: "uppercase",
+      display: "block",
+      marginBottom: 8
+    }
+  }, brandName || "La Santé"), React.createElement("h1", {
+    style: {
+      fontSize: 40,
+      fontWeight: 800,
+      color: MD.onSurface,
+      marginBottom: 8,
+      letterSpacing: "-0.5px"
+    }
+  }, APP_NAME), React.createElement("p", {
+    style: {
+      fontSize: 15,
+      color: MD.onSurfaceVariant,
+      marginBottom: 32,
+      lineHeight: 1.6
+    }
+  }, "Posicionamiento, crecimiento, índice evolutivo y precio de tu portafolio frente al mercado."), error && React.createElement("div", {
+    className: "anim-scale",
+    role: "alert",
+    style: {
+      display: "flex",
+      gap: 10,
+      alignItems: "flex-start",
+      textAlign: "left",
+      padding: 14,
+      borderRadius: 16,
+      background: MD.errorContainer,
+      color: MD.onErrorContainer,
+      marginBottom: 16,
+      fontSize: 13,
+      lineHeight: 1.5
+    }
+  }, React.createElement(MdIcon, {
+    name: "error",
+    fill: true,
+    style: {
+      fontSize: 20,
+      marginTop: 1
+    }
+  }), React.createElement("span", null, error)), React.createElement(MdCard, {
+    variant: "elevated",
+    style: {
+      padding: 24,
+      gap: 20,
+      borderRadius: 28
+    }
+  }, React.createElement("div", {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": "Seleccionar archivo CSV",
+    className: isEngineReady ? "sl" : "",
+    onClick: open,
+    onKeyDown: e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open()),
+    onDragOver: e => {
+      e.preventDefault();
+      if (isEngineReady) setDrag(true);
+    },
+    onDragLeave: () => setDrag(false),
+    onDrop: e => {
+      e.preventDefault();
+      setDrag(false);
+      if (isEngineReady) {
+        const f = e.dataTransfer.files[0];
+        if (f) onFile(f);
+      }
+    },
+    style: {
+      padding: "32px 16px",
+      color: MD.primary,
+      cursor: isEngineReady ? "pointer" : "not-allowed",
+      background: drag ? MD.primaryContainer + "66" : MD.surfaceContainerLowest,
+      opacity: isEngineReady ? 1 : 0.6,
+      border: `2px dashed ${drag ? MD.primary : MD.outlineVariant}`,
+      borderRadius: 20
+    }
+  }, React.createElement(MdIcon, {
+    name: drag ? "downloading" : "upload_file",
+    style: {
+      fontSize: 48,
+      marginBottom: 12
+    }
+  }), React.createElement("h3", {
+    style: {
+      fontSize: 17,
+      color: MD.onSurface,
+      marginBottom: 4
+    }
+  }, isEngineReady ? drag ? "Suelta el archivo" : "Arrastra tu CSV aquí" : "Iniciando motor de análisis..."), React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: MD.onSurfaceVariant,
+      marginBottom: 16
+    }
+  }, isEngineReady ? "o haz click para seleccionar archivo" : "Cargando dependencias"), React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "center",
+      gap: 16,
+      fontSize: 12,
+      color: MD.outline,
+      flexWrap: "wrap"
+    }
+  }, React.createElement("span", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 4
+    }
+  }, React.createElement(MdIcon, {
+    name: "done_all"
+  }), " +5M filas"), React.createElement("span", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 4
+    }
+  }, React.createElement(MdIcon, {
+    name: "bolt"
+  }), " Streaming"), React.createElement("span", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 4
+    }
+  }, React.createElement(MdIcon, {
+    name: "lock"
+  }), " 100% local")), React.createElement("input", {
+    ref: ref,
+    type: "file",
+    accept: ".csv,.txt",
+    style: {
+      display: "none"
+    },
+    onChange: e => {
+      const f = e.target.files[0];
+      e.target.value = "";
+      f && onFile(f);
+    },
+    disabled: !isEngineReady
+  })), React.createElement("div", {
+    style: {
+      borderTop: `1px solid ${MD.outlineVariant}80`,
+      paddingTop: 20
+    }
+  }, React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      marginBottom: 12
+    }
+  }, "¿No tienes un archivo CSV a la mano?"), React.createElement(MdButton, {
+    variant: "tonal",
+    onClick: onLoadDemo,
+    style: {
+      width: "100%"
+    }
+  }, React.createElement(MdIcon, {
+    name: "auto_awesome",
+    style: {
+      fontSize: 18
+    }
+  }), " Cargar datos de demostración"))), React.createElement("div", {
+    style: {
+      marginTop: 24,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      fontSize: 11,
+      color: MD.outline
+    }
+  }, React.createElement("span", null, "Desarrollado por ", React.createElement("strong", {
+    style: {
+      color: MD.onSurfaceVariant,
+      fontWeight: 600
+    }
+  }, "Hernando Sanoja")), React.createElement("span", null, "•"), React.createElement("span", {
+    style: {
+      background: MD.surfaceContainerHigh,
+      padding: "2px 8px",
+      borderRadius: 999,
+      fontWeight: 600,
+      color: MD.primary
+    }
+  }, "Versión ", APP_VERSION))));
+}
+
+function SmartSearch({
+  molecules,
+  products,
+  myProducts,
+  onSelect,
+  search,
+  setSearch,
+  inputRef,
+  periodShort = "MAT"
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const wrapRef = useRef(null);
+  const listRef = useRef(null);
+  const dq = useDeferredValue(search);
+  const tokens = useMemo(() => norm(dq).split(/\s+/).filter(Boolean), [dq]);
+  useEffect(() => {
+    const h = e => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+  const items = useMemo(() => {
+    if (!tokens.length) return myProducts.slice(0, 8).map(p => ({
+      type: "product",
+      key: "p:" + p.key,
+      p,
+      group: "Mi portafolio"
+    }));
+    const match = s => tokens.every(t => s.includes(t));
+    const mols = [];
+    for (const m of molecules) {
+      if (match(m.n)) {
+        mols.push({
+          type: "molecule",
+          key: "m:" + m.name,
+          m,
+          group: "Moléculas"
+        });
+        if (mols.length >= 6) break;
+      }
+    }
+    const prods = [];
+    for (const p of products) {
+      if (match(p.n)) {
+        prods.push({
+          type: "product",
+          key: "p:" + p.key,
+          p,
+          group: "Productos"
+        });
+        if (prods.length >= 12) break;
+      }
+    }
+    return prods.length && prods[0].p.isMine && !mols.length ? [...prods, ...mols] : [...mols, ...prods];
+  }, [tokens, molecules, products, myProducts]);
+  useEffect(() => {
+    setActive(0);
+  }, [tokens]);
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({
+      block: "nearest"
+    });
+  }, [active]);
+  const pick = it => {
+    if (!it) return;
+    if (it.type === "molecule") onSelect(it.m.name, null);else onSelect(it.p.molecule, it.p);
+    setSearch("");
+    setOpen(false);
+    inputRef.current?.blur();
+  };
+  const onKeyDown = e => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive(a => Math.min(a + 1, items.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive(a => Math.max(a - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      pick(items[active]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+      inputRef.current?.blur();
+    }
+  };
+  let lastGroup = null;
+  return React.createElement("div", {
+    ref: wrapRef,
+    style: {
+      position: "relative",
+      width: "100%",
+      maxWidth: 520
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      borderRadius: 999,
+      height: 48,
+      padding: "0 8px 0 18px",
+      background: open ? MD.surfaceContainerLowest : MD.surfaceContainerHigh,
+      boxShadow: open ? "var(--elev-2)" : "none",
+      outline: open ? `2px solid ${MD.primary}` : "none",
+      transition: `background 200ms ${MD.easing}, box-shadow 200ms ${MD.easing}`
+    }
+  }, React.createElement(MdIcon, {
+    name: "search",
+    style: {
+      color: MD.onSurfaceVariant,
+      fontSize: 22
+    }
+  }), React.createElement("input", {
+    ref: inputRef,
+    type: "text",
+    value: search,
+    placeholder: "Buscar molécula, producto o laboratorio (ej. La Santé)",
+    "aria-label": "Buscar molécula, producto o laboratorio",
+    role: "combobox",
+    "aria-expanded": open,
+    "aria-autocomplete": "list",
+    onChange: e => {
+      setSearch(e.target.value);
+      setOpen(true);
+    },
+    onFocus: () => setOpen(true),
+    onKeyDown: onKeyDown,
+    style: {
+      border: "none",
+      outline: "none",
+      flex: 1,
+      minWidth: 0,
+      fontSize: 14,
+      fontWeight: 500,
+      color: MD.onSurface,
+      background: "transparent"
+    }
+  }), search ? React.createElement("button", {
+    className: "sl",
+    "aria-label": "Limpiar búsqueda",
+    onClick: () => {
+      setSearch("");
+      inputRef.current?.focus();
+    },
+    style: {
+      border: "none",
+      background: "transparent",
+      color: MD.onSurfaceVariant,
+      borderRadius: 999,
+      width: 36,
+      height: 36,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: "close",
+    style: {
+      fontSize: 20
+    }
+  })) : React.createElement("span", {
+    className: "kbd hide-sm",
+    style: {
+      marginRight: 8
+    }
+  }, "/")), open && React.createElement("div", {
+    ref: listRef,
+    role: "listbox",
+    className: "anim-scale",
+    style: {
+      position: "absolute",
+      zIndex: 60,
+      width: "100%",
+      marginTop: 8,
+      borderRadius: 20,
+      transformOrigin: "top center",
+      boxShadow: "var(--elev-3)",
+      background: MD.surfaceContainerLowest,
+      maxHeight: 420,
+      overflowY: "auto",
+      padding: 6
+    }
+  }, items.length === 0 ? React.createElement("div", {
+    style: {
+      padding: "20px 16px",
+      textAlign: "center",
+      color: MD.onSurfaceVariant,
+      fontSize: 13
+    }
+  }, React.createElement(MdIcon, {
+    name: "search_off",
+    style: {
+      fontSize: 28,
+      color: MD.outline,
+      display: "flex",
+      margin: "0 auto 6px"
+    }
+  }), tokens.length ? React.createElement(React.Fragment, null, "Sin resultados para “", search, "”") : "Escribe para buscar") : items.map((it, idx) => {
+    const header = it.group !== lastGroup ? it.group : null;
+    lastGroup = it.group;
+    return React.createElement(React.Fragment, {
+      key: it.key
+    }, header && React.createElement("div", {
+      style: {
+        padding: "10px 12px 4px",
+        fontSize: 10,
+        fontWeight: 800,
+        color: MD.outline,
+        textTransform: "uppercase",
+        letterSpacing: "0.8px",
+        display: "flex",
+        alignItems: "center",
+        gap: 6
+      }
+    }, React.createElement(MdIcon, {
+      name: header === "Moléculas" ? "science" : header === "Mi portafolio" ? "verified" : "medication",
+      style: {
+        fontSize: 14
+      }
+    }), header), React.createElement("button", {
+      "data-idx": idx,
+      role: "option",
+      "aria-selected": idx === active,
+      className: `sl ${idx === active ? "is-active" : ""}`,
+      onMouseEnter: () => setActive(idx),
+      onClick: () => pick(it),
+      style: {
+        width: "100%",
+        textAlign: "left",
+        padding: "10px 12px",
+        minHeight: 52,
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        border: "none",
+        borderRadius: 12,
+        background: "transparent",
+        color: MD.onSurface
+      }
+    }, it.type === "molecule" ? React.createElement(React.Fragment, null, React.createElement("div", {
+      style: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        background: it.m.hasMine ? MD.primaryContainer : MD.surfaceContainerHigh,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0
+      }
+    }, React.createElement(MdIcon, {
+      name: "science",
+      style: {
+        fontSize: 18,
+        color: it.m.hasMine ? MD.primary : MD.outline
+      }
+    })), React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, React.createElement("div", {
+      style: {
+        fontSize: 13,
+        fontWeight: 700,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, React.createElement(Highlight, {
+      text: it.m.name,
+      tokens: tokens
+    })), React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: MD.onSurfaceVariant
+      }
+    }, it.m.totalProducts, " SKU • ", fmt(it.m.uCur), " uds ", periodShort, it.m.hasMine ? " • Con presencia propia" : ""))) : React.createElement(React.Fragment, null, React.createElement("div", {
+      style: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        background: it.p.isMine ? MD.primary : MD.surfaceContainerHigh,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0
+      }
+    }, React.createElement(MdIcon, {
+      name: "medication",
+      fill: it.p.isMine,
+      style: {
+        fontSize: 18,
+        color: it.p.isMine ? MD.onPrimary : MD.outline
+      }
+    })), React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, React.createElement("div", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 6
+      }
+    }, React.createElement("span", {
+      style: {
+        fontSize: 13,
+        fontWeight: 700,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, React.createElement(Highlight, {
+      text: it.p.product,
+      tokens: tokens
+    })), it.p.isMine && React.createElement("span", {
+      style: {
+        fontSize: 9,
+        padding: "1px 6px",
+        borderRadius: 999,
+        background: MD.primary,
+        color: MD.onPrimary,
+        fontWeight: 800,
+        flexShrink: 0
+      }
+    }, "NUESTRO")), React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: MD.onSurfaceVariant,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, React.createElement(Highlight, {
+      text: it.p.laboratory,
+      tokens: tokens
+    }), " • ", fmt(it.p.uCur), " uds ", periodShort)), React.createElement("span", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 4,
+        fontSize: 11,
+        fontWeight: 700,
+        color: MD.onTertiaryContainer,
+        background: MD.tertiaryContainer,
+        padding: "4px 10px",
+        borderRadius: 999,
+        maxWidth: "42%",
+        flexShrink: 0
+      }
+    }, React.createElement(MdIcon, {
+      name: "science",
+      style: {
+        fontSize: 14
+      }
+    }), React.createElement("span", {
+      style: {
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, it.p.molecule)))));
+  }), React.createElement("div", {
+    className: "hide-sm",
+    style: {
+      display: "flex",
+      gap: 12,
+      justifyContent: "flex-end",
+      padding: "8px 10px 4px",
+      fontSize: 10,
+      color: MD.outline,
+      borderTop: `1px solid ${MD.surfaceContainerHigh}`,
+      marginTop: 4
+    }
+  }, React.createElement("span", null, React.createElement("span", {
+    className: "kbd"
+  }, "↑↓"), " navegar"), React.createElement("span", null, React.createElement("span", {
+    className: "kbd"
+  }, "Enter"), " abrir"), React.createElement("span", null, React.createElement("span", {
+    className: "kbd"
+  }, "Esc"), " cerrar"))));
+}
+
+const STAT_W = 70;
+function StatCell({
+  children,
+  className = "hide-md"
+}) {
+  return React.createElement("div", {
+    className: `num ${className}`,
+    style: {
+      width: STAT_W,
+      textAlign: "right",
+      flexShrink: 0,
+      fontSize: 12,
+      fontWeight: 700
+    }
+  }, children);
+}
+
+const RankingRow = memo(function RankingRow({
+  item,
+  pos,
+  maxV,
+  rankBy,
+  metric,
+  focused,
+  delay,
+  hasPrev,
+  ieTarget = 100
+}) {
+  const mine = item.isMine;
+  const bw = maxV > 0 ? item.cur / maxV * 100 : 0;
+  return React.createElement("div", {
+    className: `anim-slide ${focused ? "row-focus" : ""}`,
+    style: {
+      padding: "12px 20px",
+      display: "flex",
+      alignItems: "center",
+      gap: 14,
+      margin: "0 4px",
+      background: focused ? MD.tertiaryContainer + "55" : mine ? `linear-gradient(90deg, ${MD.primaryContainer}40 0%, transparent 100%)` : "transparent",
+      borderLeft: `4px solid ${mine ? MD.primary : "transparent"}`,
+      borderBottom: `1px solid ${MD.surfaceContainer}`,
+      animationDelay: `${delay}ms`
+    }
+  }, React.createElement(MedalBadge, {
+    pos: pos,
+    size: "sm"
+  }), React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 2
+    }
+  }, React.createElement("span", {
+    style: {
+      fontSize: 14,
+      fontWeight: 800,
+      color: mine ? MD.primary : MD.onSurface,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, item.name), mine && React.createElement("span", {
+    style: {
+      fontSize: 9,
+      padding: "2px 8px",
+      borderRadius: 999,
+      background: MD.primary,
+      color: MD.onPrimary,
+      fontWeight: 800,
+      letterSpacing: "0.5px",
+      flexShrink: 0
+    }
+  }, "NUESTRO"), focused && React.createElement("span", {
+    style: {
+      fontSize: 9,
+      padding: "2px 8px",
+      borderRadius: 999,
+      background: MD.tertiary,
+      color: MD.onTertiary,
+      fontWeight: 800,
+      flexShrink: 0
+    }
+  }, "BUSCADO")), React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: MD.onSurfaceVariant,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, item.laboratory, rankBy === "sku" && item.pack && ` • ${item.pack}`, item.productTypeClass ? ` • ${item.productTypeClass}` : ""), React.createElement("div", {
+    style: {
+      marginTop: 6,
+      width: "100%",
+      height: 6,
+      borderRadius: 999,
+      background: MD.surfaceContainerHigh,
+      overflow: "hidden"
+    }
+  }, React.createElement("div", {
+    style: {
+      height: "100%",
+      borderRadius: 999,
+      width: `${bw}%`,
+      background: mine ? `linear-gradient(90deg, ${MD.primary}, #34d399)` : `linear-gradient(90deg, #8f9893, ${NEUTRAL_BAR})`,
+      transition: `width 600ms ${MD.easingEmphasized}`
+    }
+  }))), hasPrev && React.createElement(StatCell, null, React.createElement("span", {
+    style: {
+      color: goodBad(item.growth)
+    }
+  }, item.isNew ? "Nuevo" : fmtGrowth(item.growth))), hasPrev && React.createElement(StatCell, null, React.createElement(IEChip, {
+    ie: item.ie,
+    isNew: item.isNew,
+    size: 11,
+    ieTarget: ieTarget
+  })), React.createElement(StatCell, null, React.createElement("span", {
+    style: {
+      color: MD.onSurfaceVariant
+    }
+  }, fmtPrice(item.price))), React.createElement("div", {
+    className: "num",
+    style: {
+      textAlign: "right",
+      flexShrink: 0,
+      width: 84
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 800,
+      color: mine ? MD.primary : MD.onSurface
+    }
+  }, fmtMetric(item.cur, metric)), React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: MD.outline
+    }
+  }, pct(item.share))));
+});
+
+function RankingTable({
+  data,
+  title,
+  subtitle,
+  rankBy,
+  metric,
+  isFocus,
+  onExport,
+  hasPrev,
+  ieTarget = 100,
+  periodShort = "MAT"
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (!data || data.length === 0) {
+    return React.createElement(MdCard, {
+      variant: "outlined"
+    }, React.createElement("div", {
+      style: {
+        padding: 40,
+        textAlign: "center"
+      }
+    }, React.createElement(MdIcon, {
+      name: "search_off",
+      style: {
+        fontSize: 44,
+        color: MD.outline,
+        marginBottom: 12
+      }
+    }), React.createElement("h3", {
+      style: {
+        fontSize: 16,
+        color: MD.onSurface
+      }
+    }, "No hay datos con estos filtros"), React.createElement("p", {
+      style: {
+        fontSize: 13,
+        color: MD.onSurfaceVariant,
+        marginTop: 4
+      }
+    }, "Ajusta los criterios de filtrado para ver resultados.")));
+  }
+  const limit = expanded ? Math.min(data.length, 50) : 10;
+  const top = data.slice(0, limit);
+  const pinned = [];
+  for (let i = limit; i < data.length && pinned.length < 5; i++) if (data[i].isMine || isFocus(data[i])) pinned.push({
+    item: data[i],
+    pos: i + 1
+  });
+  const maxV = data[0].cur || 1;
+  const head = {
+    fontSize: 10,
+    fontWeight: 800,
+    color: MD.outline,
+    textTransform: "uppercase",
+    letterSpacing: "0.5px"
+  };
+  return React.createElement(MdCard, {
+    variant: "outlined",
+    style: {
+      padding: 0,
+      gap: 0
+    }
+  }, React.createElement("div", {
+    style: {
+      padding: "18px 20px",
+      borderBottom: `1px solid ${MD.outlineVariant}80`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      flexWrap: "wrap"
+    }
+  }, React.createElement("div", {
+    style: {
+      minWidth: 0
+    }
+  }, React.createElement("h3", {
+    style: {
+      fontSize: 18,
+      color: MD.onSurface
+    }
+  }, title), subtitle && React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      marginTop: 2
+    }
+  }, subtitle)), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, React.createElement(MdButton, {
+    variant: "outlined",
+    compact: true,
+    onClick: onExport,
+    title: "Exportar ranking completo a CSV (Excel)"
+  }, React.createElement(MdIcon, {
+    name: "download",
+    style: {
+      fontSize: 18
+    }
+  }), " Exportar"), data.length > 10 && React.createElement(MdButton, {
+    variant: "tonal",
+    compact: true,
+    onClick: () => setExpanded(e => !e)
+  }, React.createElement(MdIcon, {
+    name: expanded ? "unfold_less" : "unfold_more",
+    style: {
+      fontSize: 18
+    }
+  }), " ", expanded ? "Top 10" : `Ver Top ${Math.min(data.length, 50)}`))), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 14,
+      padding: "8px 24px 6px",
+      margin: "0 4px",
+      borderBottom: `1px solid ${MD.surfaceContainer}`
+    }
+  }, React.createElement("div", {
+    style: {
+      width: 32,
+      ...head
+    }
+  }, "#"), React.createElement("div", {
+    style: {
+      flex: 1,
+      ...head
+    }
+  }, "Competidor"), hasPrev && React.createElement("div", {
+    className: "hide-md",
+    style: {
+      width: STAT_W,
+      textAlign: "right",
+      ...head
+    },
+    title: `Crecimiento ${periodShort} vs período anterior`
+  }, "Crec."), hasPrev && React.createElement("div", {
+    className: "hide-md",
+    style: {
+      width: STAT_W,
+      textAlign: "right",
+      ...head
+    },
+    title: "Índice Evolutivo: >100 gana participación"
+  }, "IE"), React.createElement("div", {
+    className: "hide-md",
+    style: {
+      width: STAT_W,
+      textAlign: "right",
+      ...head
+    },
+    title: "Precio promedio (USD lista)"
+  }, "Precio"), React.createElement("div", {
+    style: {
+      width: 84,
+      textAlign: "right",
+      ...head
+    }
+  }, periodShort, " · Share")), React.createElement("div", {
+    style: {
+      padding: "4px 0"
+    }
+  }, top.map((item, i) => React.createElement(RankingRow, {
+    key: item.key,
+    item: item,
+    pos: i + 1,
+    maxV: maxV,
+    rankBy: rankBy,
+    metric: metric,
+    hasPrev: hasPrev,
+    ieTarget: ieTarget,
+    focused: isFocus(item),
+    delay: Math.min(i, 12) * 25
+  })), pinned.length > 0 && React.createElement(React.Fragment, null, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: "10px 20px",
+      fontSize: 11,
+      fontWeight: 700,
+      color: MD.outline
+    }
+  }, React.createElement("div", {
+    style: {
+      flex: 1,
+      height: 1,
+      background: MD.outlineVariant
+    }
+  }), React.createElement(MdIcon, {
+    name: "more_vert",
+    style: {
+      fontSize: 16
+    }
+  }), " Nuestra posición fuera del Top ", limit, React.createElement("div", {
+    style: {
+      flex: 1,
+      height: 1,
+      background: MD.outlineVariant
+    }
+  })), pinned.map(({
+    item,
+    pos
+  }) => React.createElement(RankingRow, {
+    key: item.key,
+    item: item,
+    pos: pos,
+    maxV: maxV,
+    rankBy: rankBy,
+    metric: metric,
+    hasPrev: hasPrev,
+    ieTarget: ieTarget,
+    focused: isFocus(item),
+    delay: 0
+  })))));
+}
+
+function DistanceTile({
+  icon,
+  color,
+  bg,
+  title,
+  value,
+  sub
+}) {
+  return React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 14,
+      alignItems: "center",
+      padding: 16,
+      borderRadius: 16,
+      background: bg,
+      minWidth: 0
+    }
+  }, React.createElement("div", {
+    style: {
+      width: 44,
+      height: 44,
+      borderRadius: 999,
+      background: `color-mix(in srgb, ${color} 18%, transparent)`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0
+    }
+  }, React.createElement(MdIcon, {
+    name: icon,
+    fill: true,
+    style: {
+      fontSize: 22,
+      color
+    }
+  })), React.createElement("div", {
+    style: {
+      minWidth: 0
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: MD.onSurfaceVariant,
+      textTransform: "uppercase",
+      letterSpacing: ".4px"
+    }
+  }, title), React.createElement("div", {
+    className: "num",
+    style: {
+      fontSize: 18,
+      fontWeight: 800,
+      color: MD.onSurface
+    }
+  }, value), sub && React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      marginTop: 2
+    }
+  }, sub)));
+}
+
+function DistanceTop3({
+  ranking,
+  myIdx,
+  metric,
+  topTarget = 3,
+  periodShort = "MAT",
+  periodMonths = 12
+}) {
+  if (myIdx < 0) return null;
+  const me = ranking[myIdx],
+    pos = myIdx + 1,
+    u = metric === "value" ? "" : " uds";
+  const f = v => fmtMetric(v, metric) + u;
+  const tiles = [];
+  if (pos > topTarget && ranking[topTarget - 1]) {
+    const t = ranking[topTarget - 1],
+      gap = t.cur - me.cur + 1;
+    const perMonthTxt = periodMonths > 1 ? React.createElement(React.Fragment, null, "≈ ", f(gap / periodMonths), "/mes adicionales · ") : "";
+    tiles.push(React.createElement(DistanceTile, {
+      key: "t3",
+      icon: "podium",
+      color: MD.warn,
+      bg: MD.warnContainer + "88",
+      title: `Para entrar al Top ${topTarget}`,
+      value: `+${f(gap)}`,
+      sub: React.createElement(React.Fragment, null, perMonthTxt, "share meta ", pct(t.share), " (hoy ", pct(me.share), ")")
+    }));
+  } else {
+    const next = ranking[topTarget];
+    tiles.push(React.createElement(DistanceTile, {
+      key: "t3",
+      icon: "shield",
+      color: MD.primary,
+      bg: MD.primaryContainer + "55",
+      title: `En Top ${topTarget} · ventaja sobre #${topTarget + 1}`,
+      value: next ? f(me.cur - next.cur) : `Sin competidor #${topTarget + 1}`,
+      sub: next ? React.createElement(React.Fragment, null, `#${topTarget + 1}: `, React.createElement("strong", null, next.name), " (", pct(next.share), ")") : null
+    }));
+  }
+  if (pos > 1) {
+    const l = ranking[0];
+    tiles.push(React.createElement(DistanceTile, {
+      key: "ld",
+      icon: "flag",
+      color: MD.tertiary,
+      bg: MD.tertiaryContainer + "66",
+      title: "Brecha al líder",
+      value: f(l.cur - me.cur),
+      sub: React.createElement(React.Fragment, null, React.createElement("strong", null, l.name), " · ", pct(l.share))
+    }));
+  } else if (ranking[1]) {
+    tiles.push(React.createElement(DistanceTile, {
+      key: "ld",
+      icon: "workspace_premium",
+      color: MD.gold,
+      bg: "#fff3d1",
+      title: "Líder · ventaja sobre #2",
+      value: f(me.cur - ranking[1].cur),
+      sub: React.createElement(React.Fragment, null, React.createElement("strong", null, ranking[1].name), " · ", pct(ranking[1].share))
+    }));
+  }
+  if (pos > topTarget + 1) {
+    const nx = ranking[myIdx - 1];
+    tiles.push(React.createElement(DistanceTile, {
+      key: "nx",
+      icon: "keyboard_double_arrow_up",
+      color: MD.secondary,
+      bg: MD.secondaryContainer + "77",
+      title: `Para subir a #${pos - 1}`,
+      value: `+${f(nx.cur - me.cur + 1)}`,
+      sub: React.createElement(React.Fragment, null, React.createElement("strong", null, nx.name), " (", nx.laboratory, ")")
+    }));
+  }
+  return React.createElement(MdCard, {
+    variant: "outlined"
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10
+    }
+  }, React.createElement(MdIcon, {
+    name: "straighten",
+    style: {
+      fontSize: 22,
+      color: MD.primary
+    }
+  }), React.createElement("div", null, React.createElement("h3", {
+    style: {
+      fontSize: 16,
+      color: MD.onSurface
+    }
+  }, `Distancia al Top ${topTarget}`), React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant
+    }
+  }, "Calculado sobre ", periodShort, " para nuestro mejor ", metric === "value" ? "valor" : "volumen", " en el ranking"))), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+      gap: 12
+    }
+  }, tiles));
+}
+
+
+const DonutChart = memo(function DonutChart({
+  data,
+  metric
+}) {
+  if (!data || data.length === 0) return null;
+  const top5 = data.slice(0, 5);
+  const othersV = data.slice(5).reduce((s, d) => s + d.cur, 0);
+  const pieData = [...top5.map(d => ({
+    name: d.name,
+    value: d.cur,
+    isMine: d.isMine
+  })), ...(othersV > 0 ? [{
+    name: "Otros",
+    value: othersV,
+    isMine: false
+  }] : [])];
+  const COLORS = [MD.secondary, "#a15926", "#3b6470", "#5b5b7e", "#2b608a"];
+  const colorOf = (d, i) => d.isMine ? MD.primary : d.name === "Otros" ? "#c3cbc5" : COLORS[i % COLORS.length];
+  const renderLabel = ({
+    cx,
+    cy,
+    midAngle,
+    innerRadius,
+    outerRadius,
+    percent
+  }) => {
+    if (percent < 0.05) return null;
+    const R = Math.PI / 180,
+      r = innerRadius + (outerRadius - innerRadius) * 0.5;
+    return React.createElement("text", {
+      x: cx + r * Math.cos(-midAngle * R),
+      y: cy + r * Math.sin(-midAngle * R),
+      fill: "#fff",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      style: {
+        fontSize: 10,
+        fontWeight: 700
+      }
+    }, (percent * 100).toFixed(0), "%");
+  };
+  return React.createElement(MdCard, {
+    variant: "outlined"
+  }, React.createElement("h3", {
+    style: {
+      fontSize: 15,
+      color: MD.onSurface
+    }
+  }, "Market Share (", metric === "value" ? "valor" : "unidades", ")"), React.createElement("div", {
+    style: {
+      width: "100%",
+      height: 220
+    }
+  }, React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: "100%"
+  }, React.createElement(PieChart, null, React.createElement(Pie, {
+    data: pieData,
+    dataKey: "value",
+    nameKey: "name",
+    cx: "50%",
+    cy: "50%",
+    outerRadius: 92,
+    innerRadius: 54,
+    paddingAngle: 2,
+    cornerRadius: 4,
+    label: renderLabel,
+    labelLine: false,
+    ...CHART_ANIM
+  }, pieData.map((d, i) => React.createElement(Cell, {
+    key: i,
+    fill: colorOf(d, i),
+    stroke: MD.surfaceContainerLowest,
+    strokeWidth: 2
+  }))), React.createElement(Tooltip, {
+    contentStyle: TOOLTIP_STYLE,
+    formatter: v => fmtMetric(v, metric)
+  })))), React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 10,
+      justifyContent: "center"
+    }
+  }, pieData.map((d, i) => React.createElement("div", {
+    key: i,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 11,
+      color: d.isMine ? MD.primary : MD.onSurfaceVariant,
+      fontWeight: d.isMine ? 700 : 500
+    }
+  }, React.createElement("div", {
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: 999,
+      background: colorOf(d, i)
+    }
+  }), React.createElement("span", {
+    style: {
+      maxWidth: 130,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    },
+    title: d.name
+  }, d.name)))));
+});
+
+const SKUChart = memo(function SKUChart({
+  data,
+  metric
+}) {
+  const cd = useMemo(() => {
+    const m = {};
+    data.forEach(d => {
+      const l = d.laboratory || "?";
+      if (!m[l]) m[l] = {
+        name: l,
+        skus: new Set(),
+        isMine: d.isMine,
+        v: 0
+      };
+      m[l].skus.add(`${d.product}|${d.pack}`);
+      m[l].v += metric === "value" ? d.vCur : d.uCur;
+    });
+    return Object.values(m).map(l => ({
+      ...l,
+      skus: l.skus.size
+    })).sort((a, b) => b.v - a.v).slice(0, 8);
+  }, [data, metric]);
+  if (!cd.length) return null;
+  return React.createElement(MdCard, {
+    variant: "outlined"
+  }, React.createElement("h3", {
+    style: {
+      fontSize: 15,
+      color: MD.onSurface
+    }
+  }, "Presentaciones por Laboratorio"), React.createElement("div", {
+    style: {
+      width: "100%",
+      height: 240
+    }
+  }, React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: "100%"
+  }, React.createElement(BarChart, {
+    data: cd,
+    layout: "vertical",
+    margin: {
+      left: 4,
+      right: 12
+    }
+  }, React.createElement(CartesianGrid, {
+    stroke: MD.surfaceContainerHigh,
+    strokeDasharray: "3 3",
+    horizontal: false
+  }), React.createElement(XAxis, {
+    type: "number",
+    allowDecimals: false,
+    tick: {
+      fill: MD.outline,
+      fontSize: 10
+    },
+    axisLine: false,
+    tickLine: false
+  }), React.createElement(YAxis, {
+    dataKey: "name",
+    type: "category",
+    width: 110,
+    axisLine: false,
+    tickLine: false,
+    tick: ({
+      x,
+      y,
+      payload
+    }) => {
+      const mine = cd.find(d => d.name === payload.value)?.isMine;
+      return React.createElement("text", {
+        x: x,
+        y: y,
+        dy: 3,
+        textAnchor: "end",
+        fontSize: 10,
+        fontWeight: mine ? 800 : 500,
+        fill: mine ? MD.primary : MD.onSurfaceVariant
+      }, payload.value.length > 18 ? payload.value.slice(0, 17) + "…" : payload.value);
+    }
+  }), React.createElement(Tooltip, {
+    contentStyle: TOOLTIP_STYLE,
+    cursor: {
+      fill: MD.surfaceContainer
+    },
+    formatter: v => [v, "SKUs"]
+  }), React.createElement(Bar, {
+    dataKey: "skus",
+    radius: [0, 6, 6, 0],
+    barSize: 16,
+    ...CHART_ANIM
+  }, cd.map((d, i) => React.createElement(Cell, {
+    key: i,
+    fill: d.isMine ? MD.primary : NEUTRAL_BAR
+  })))))));
+});
+
+function LegendRow({
+  mine,
+  others
+}) {
+  return React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 14,
+      justifyContent: "center"
+    }
+  }, mine.map(it => React.createElement("div", {
+    key: it.key,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 11,
+      color: MD.primary,
+      fontWeight: 700
+    }
+  }, React.createElement("div", {
+    style: {
+      width: 16,
+      height: 3,
+      borderRadius: 999,
+      background: MD.primary
+    }
+  }), it.name)), others.map((it, i) => React.createElement("div", {
+    key: it.key,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 11,
+      color: MD.onSurfaceVariant
+    }
+  }, React.createElement("div", {
+    style: {
+      width: 16,
+      height: 2,
+      borderRadius: 999,
+      background: COMP_COLORS[i % COMP_COLORS.length]
+    }
+  }), it.name)));
+}
+
+const TrendChart = memo(function TrendChart({
+  ranking,
+  mLabels,
+  metric
+}) {
+  if (!ranking.length || !mLabels.length) return null;
+  const myItems = ranking.filter(r => r.isMine).slice(0, 3),
+    others = ranking.filter(r => !r.isMine).slice(0, 4),
+    items = [...myItems, ...others];
+  const cd = mLabels.map((l, i) => {
+    const p = {
+      month: l
+    };
+    items.forEach(it => {
+      p[it.key] = it.monthly?.[i] || 0;
+    });
+    return p;
+  });
+  const nameK = k => items.find(it => it.key === k)?.name || k;
+  return React.createElement(MdCard, {
+    variant: "outlined"
+  }, React.createElement("h3", {
+    style: {
+      fontSize: 15,
+      color: MD.onSurface
+    }
+  }, "Tendencia Mensual (", metric === "value" ? "valor USD" : "unidades", ")"), React.createElement("div", {
+    style: {
+      width: "100%",
+      height: 280
+    }
+  }, React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: "100%"
+  }, React.createElement(LineChart, {
+    data: cd,
+    margin: {
+      right: 12
+    }
+  }, React.createElement(CartesianGrid, {
+    stroke: MD.surfaceContainerHigh,
+    strokeDasharray: "3 3",
+    vertical: false
+  }), React.createElement(XAxis, {
+    dataKey: "month",
+    tick: {
+      fill: MD.outline,
+      fontSize: 11
+    },
+    axisLine: false,
+    tickLine: false,
+    minTickGap: 12
+  }), React.createElement(YAxis, {
+    tick: {
+      fill: MD.outline,
+      fontSize: 11
+    },
+    tickFormatter: v => fmtMetric(v, metric),
+    axisLine: false,
+    tickLine: false,
+    width: 52
+  }), React.createElement(Tooltip, {
+    contentStyle: TOOLTIP_STYLE,
+    formatter: (v, k) => [fmtMetric(v, metric), nameK(k)]
+  }), myItems.map(it => React.createElement(Line, {
+    key: it.key,
+    type: "monotone",
+    dataKey: it.key,
+    stroke: MD.primary,
+    strokeWidth: 3,
+    dot: false,
+    activeDot: {
+      r: 6
+    },
+    ...CHART_ANIM
+  })), others.map((it, i) => React.createElement(Line, {
+    key: it.key,
+    type: "monotone",
+    dataKey: it.key,
+    stroke: COMP_COLORS[i % COMP_COLORS.length],
+    strokeWidth: 1.75,
+    dot: false,
+    strokeDasharray: i > 1 ? "4 4" : undefined,
+    ...CHART_ANIM
+  }))))), React.createElement(LegendRow, {
+    mine: myItems,
+    others: others
+  }));
+});
+
+const ShareTrendChart = memo(function ShareTrendChart({
+  ranking,
+  mLabels,
+  marketMonthly
+}) {
+  if (!ranking.length || !mLabels.length || !marketMonthly) return null;
+  const myItems = ranking.filter(r => r.isMine).slice(0, 3),
+    others = ranking.filter(r => !r.isMine).slice(0, 3),
+    items = [...myItems, ...others];
+  const cd = mLabels.map((l, i) => {
+    const p = {
+        month: l
+      },
+      tot = marketMonthly[i] || 0;
+    items.forEach(it => {
+      p[it.key] = tot > 0 ? (it.monthly?.[i] || 0) / tot * 100 : 0;
+    });
+    return p;
+  });
+  const nameK = k => items.find(it => it.key === k)?.name || k;
+  return React.createElement(MdCard, {
+    variant: "outlined"
+  }, React.createElement("div", null, React.createElement("h3", {
+    style: {
+      fontSize: 15,
+      color: MD.onSurface
+    }
+  }, "Evolución Mensual del Share (%)"), React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      marginTop: 2
+    }
+  }, "Participación sobre el mercado filtrado de la molécula")), React.createElement("div", {
+    style: {
+      width: "100%",
+      height: 260
+    }
+  }, React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: "100%"
+  }, React.createElement(LineChart, {
+    data: cd,
+    margin: {
+      right: 12
+    }
+  }, React.createElement(CartesianGrid, {
+    stroke: MD.surfaceContainerHigh,
+    strokeDasharray: "3 3",
+    vertical: false
+  }), React.createElement(XAxis, {
+    dataKey: "month",
+    tick: {
+      fill: MD.outline,
+      fontSize: 11
+    },
+    axisLine: false,
+    tickLine: false,
+    minTickGap: 12
+  }), React.createElement(YAxis, {
+    tick: {
+      fill: MD.outline,
+      fontSize: 11
+    },
+    tickFormatter: v => `${v.toFixed(0)}%`,
+    axisLine: false,
+    tickLine: false,
+    width: 40
+  }), React.createElement(Tooltip, {
+    contentStyle: TOOLTIP_STYLE,
+    formatter: (v, k) => [`${v.toFixed(1)}%`, nameK(k)]
+  }), myItems.map(it => React.createElement(Line, {
+    key: it.key,
+    type: "monotone",
+    dataKey: it.key,
+    stroke: MD.primary,
+    strokeWidth: 3,
+    dot: false,
+    ...CHART_ANIM
+  })), others.map((it, i) => React.createElement(Line, {
+    key: it.key,
+    type: "monotone",
+    dataKey: it.key,
+    stroke: COMP_COLORS[i % COMP_COLORS.length],
+    strokeWidth: 1.75,
+    dot: false,
+    strokeDasharray: "5 5",
+    ...CHART_ANIM
+  }))))), React.createElement(LegendRow, {
+    mine: myItems,
+    others: others
+  }));
+});
+
+const ChannelDistributionWidget = memo(function ChannelDistributionWidget({
+  data,
+  metric
+}) {
+  const channelStats = useMemo(() => {
+    const stats = {};
+    data.forEach(r => {
+      const ch = r.channel || "No Definido";
+      stats[ch] = (stats[ch] || 0) + (metric === "value" ? r.vCur : r.uCur);
+    });
+    const total = Object.values(stats).reduce((a, b) => a + b, 0);
+    return Object.entries(stats).map(([name, value]) => ({
+      name,
+      value,
+      pct: total > 0 ? value / total : 0
+    })).sort((a, b) => b.value - a.value);
+  }, [data, metric]);
+  if (!channelStats.length) return null;
+  return React.createElement(MdCard, {
+    variant: "outlined"
+  }, React.createElement("h3", {
+    style: {
+      fontSize: 15,
+      color: MD.onSurface
+    }
+  }, "Distribución por Canal"), React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 14
+    }
+  }, channelStats.map((ch, idx) => {
+    const bg = [MD.primary, MD.tertiary, MD.secondary][idx % 3];
+    return React.createElement("div", {
+      key: ch.name
+    }, React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        fontSize: 12,
+        marginBottom: 6,
+        gap: 8
+      }
+    }, React.createElement("span", {
+      style: {
+        fontWeight: 600,
+        color: MD.onSurface
+      }
+    }, ch.name), React.createElement("span", {
+      className: "num",
+      style: {
+        fontWeight: 800,
+        color: bg
+      }
+    }, fmtMetric(ch.value, metric), " (", pct(ch.pct), ")")), React.createElement("div", {
+      style: {
+        width: "100%",
+        height: 8,
+        background: MD.surfaceContainerHigh,
+        borderRadius: 999,
+        overflow: "hidden"
+      }
+    }, React.createElement("div", {
+      style: {
+        width: `${ch.pct * 100}%`,
+        height: "100%",
+        background: bg,
+        borderRadius: 999,
+        transition: `width 600ms ${MD.easingEmphasized}`
+      }
+    })));
+  })));
+});
+
+const SellingArguments = memo(function SellingArguments({
+  myPos,
+  myPosNat,
+  myItem,
+  mine,
+  mkt,
+  myProducts,
+  moleculeName,
+  scope,
+  fTypeClass,
+  moleculeData,
+  rankBy,
+  metric,
+  hasPrev,
+  fallbackTrend,
+  config = DEFAULT_CONFIG,
+  periodShort = "MAT",
+  periodDesc = "los últimos 12 meses"
+}) {
+  const args = [];
+  const scopeName = scopeLabel(scope);
+  const topTarget = config.topTarget || 3;
+  const ieTarget = config.ieTarget || 100;
+  const priceCompMax = config.priceCompMax ?? 95;
+  const pricePremMin = config.pricePremMin ?? 110;
+  if (myPos && myPos <= topTarget) {
+    const skuDetails = rankBy === "sku" && myItem ? ` (${myItem.pack || ""})` : "";
+    args.push({
+      icon: "workspace_premium",
+      title: "Líder de Mercado",
+      desc: `Posición #${myPos} en ${moleculeName}${skuDetails} — ${scopeName}, por ${metric === "value" ? "valor" : "unidades"}.`,
+      type: "success"
+    });
+  }
+  if (fTypeClass.length > 0 && myPos && myPos <= topTarget) {
+    args.push({
+      icon: "target",
+      title: `Líder en ${fTypeClass.join(" / ")}`,
+      desc: `Posición #${myPos} en el segmento ${fTypeClass.join(", ")}.`,
+      type: "success"
+    });
+  } else if (myItem) {
+    const myTypes = [...new Set(myProducts.map(p => p.productTypeClass).filter(Boolean))];
+    myTypes.forEach(tc => {
+      const agg = {};
+      moleculeData.forEach(r => {
+        if (r.productTypeClass !== tc) return;
+        (agg[r.product] ||= {
+          isMine: r.isMine,
+          v: 0
+        }).v += metric === "value" ? r.vCur : r.uCur;
+      });
+      const pos = Object.values(agg).sort((a, b) => b.v - a.v).findIndex(d => d.isMine);
+      if (pos >= 0 && pos < topTarget) args.push({
+        icon: "ads_click",
+        title: `Top ${pos + 1} en ${tc}`,
+        desc: `Dominio del segmento ${tc} dentro de ${moleculeName}.`,
+        type: "success"
+      });
+    });
+  }
+  if (mine) {
+    if (hasPrev && mine.ie != null && mine.ie > ieTarget) args.push({
+      icon: "trending_up",
+      title: `Ganando Participación (IE ${fmtIE(mine.ie)})`,
+      desc: `Crecemos ${fmtGrowth(mine.growth)} vs. ${fmtGrowth(mkt.growth)} del mercado en el período ${periodShort}.`,
+      type: "success"
+    });else if (!hasPrev && fallbackTrend) args.push(fallbackTrend);
+    if (mine.priceRel != null && mine.priceRel <= priceCompMax) args.push({
+      icon: "sell",
+      title: "Precio Competitivo",
+      desc: `Nuestro precio promedio (${fmtPrice(mine.price)}) está ${(100 - mine.priceRel).toFixed(0)}% por debajo del mercado (${fmtPrice(mkt.price)}).`,
+      type: "success"
+    });else if (mine.priceRel != null && mine.priceRel >= pricePremMin && mine.share > 0.1) args.push({
+      icon: "diamond",
+      title: "Posicionamiento Premium",
+      desc: `Sostenemos ${pct(mine.share)} de share con un precio ${(mine.priceRel - 100).toFixed(0)}% sobre el promedio del mercado.`,
+      type: "info"
+    });
+    if (mine.share > 0) args.push({
+      icon: "donut_large",
+      title: `${pct(mine.share)} del Mercado`,
+      desc: `Participación en ${metric === "value" ? "valor" : "volumen"} de la molécula: ${fmtMetric(mine.cur, metric)} ${metricUnit(metric)} (${periodShort}).`,
+      type: "info"
+    });
+  }
+  if (mkt.cur > 0) args.push({
+    icon: "storefront",
+    title: "Mercado Activo",
+    desc: `Demanda de ${fmtMetric(mkt.cur, metric)} ${metricUnit(metric)} en ${periodDesc}${mkt.growth != null ? ` (${fmtGrowth(mkt.growth)} vs año anterior)` : ""}.`,
+    type: "info"
+  });
+  if (myPosNat && myPosNat <= topTarget && myPos && myPos > topTarget) args.push({
+    icon: "public",
+    title: `#${myPosNat} a Nivel Nacional`,
+    desc: `Respaldo territorial: Top ${myPosNat} nacional, pese a la presión en ${scopeName}.`,
+    type: "info"
+  });
+  if (!args.length) return null;
+  return React.createElement(MdCard, {
+    variant: "elevated",
+    style: {
+      background: `linear-gradient(135deg, ${MD.surfaceContainerLowest} 0%, ${MD.surfaceContainerLow} 100%)`,
+      borderRadius: 28
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12
+    }
+  }, React.createElement("div", {
+    style: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      background: MD.primaryContainer,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: "lightbulb",
+    fill: true,
+    style: {
+      fontSize: 24,
+      color: MD.primary
+    }
+  })), React.createElement("div", null, React.createElement("h3", {
+    style: {
+      fontSize: 17,
+      color: MD.primary
+    }
+  }, "Argumentos de Venta"), React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant
+    }
+  }, "Propuesta de valor generada para la fuerza de ventas"))), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+      gap: 12
+    }
+  }, args.map((a, i) => {
+    const ok = a.type === "success";
+    return React.createElement("div", {
+      key: i,
+      className: "anim-slide",
+      style: {
+        padding: 16,
+        borderRadius: 16,
+        display: "flex",
+        gap: 12,
+        alignItems: "flex-start",
+        background: ok ? MD.primaryContainer + "55" : MD.tertiaryContainer + "66",
+        animationDelay: `${i * 50}ms`
+      }
+    }, React.createElement(MdIcon, {
+      name: a.icon,
+      fill: true,
+      style: {
+        fontSize: 22,
+        color: ok ? MD.primary : MD.tertiary,
+        marginTop: 1
+      }
+    }), React.createElement("div", null, React.createElement("h4", {
+      style: {
+        fontSize: 13,
+        fontWeight: 800,
+        color: MD.onSurface,
+        marginBottom: 4
+      }
+    }, a.title), React.createElement("p", {
+      style: {
+        fontSize: 12,
+        color: MD.onSurfaceVariant,
+        lineHeight: 1.5
+      }
+    }, a.desc)));
+  })));
+});
+
+function statusOf(pos, topTarget = 3, nearMargin = 2) {
+  if (!pos) return {
+    label: "Sin venta",
+    color: MD.outline,
+    bg: MD.surfaceContainerHigh,
+    fg: MD.onSurfaceVariant
+  };
+  if (pos <= topTarget) return {
+    label: `Top ${topTarget}`,
+    color: MD.primary,
+    bg: MD.primaryContainer,
+    fg: MD.onPrimaryContainer
+  };
+  if (pos <= topTarget + nearMargin) return {
+    label: `Top ${topTarget + nearMargin}`,
+    color: MD.warn,
+    bg: MD.warnContainer,
+    fg: MD.onWarnContainer
+  };
+  return {
+    label: "Lejos",
+    color: MD.error,
+    bg: MD.errorContainer,
+    fg: MD.onErrorContainer
+  };
+}
+
+function PortfolioView({
+  data,
+  metric,
+  hasPrev,
+  onOpen,
+  sort,
+  setSort,
+  statusFilter,
+  setStatusFilter,
+  onExport,
+  config = DEFAULT_CONFIG,
+  periodShort = "MAT"
+}) {
+  const topTarget = config.topTarget || 3;
+  const nearMargin = config.nearMargin || 2;
+  const ieTarget = config.ieTarget || 100;
+  const nearMax = topTarget + nearMargin;
+  const {
+    rows,
+    summary
+  } = data;
+  const shown = rows.filter(r => statusFilter === "all" ? true : statusFilter === "top3" ? r.pos && r.pos <= topTarget : statusFilter === "top5" || statusFilter === "risk" ? r.pos && r.pos <= nearMax : !r.pos || r.pos > nearMax);
+  const cols = `minmax(170px,1.6fr) repeat(${hasPrev ? 8 : 5}, minmax(84px,1fr)) 28px`;
+  const head = {
+    fontSize: 10,
+    fontWeight: 800,
+    color: MD.outline,
+    textTransform: "uppercase",
+    letterSpacing: ".5px"
+  };
+  const SortH = ({
+    k,
+    children,
+    align = "right",
+    title
+  }) => React.createElement("button", {
+    className: "sl",
+    title: title,
+    onClick: () => setSort(s => ({
+      key: k,
+      dir: s.key === k ? -s.dir : k === "pos" || k === "gap" ? 1 : -1
+    })),
+    style: {
+      ...head,
+      border: "none",
+      background: "transparent",
+      textAlign: align,
+      padding: "4px 6px",
+      borderRadius: 8,
+      display: "flex",
+      alignItems: "center",
+      gap: 2,
+      justifyContent: align === "right" ? "flex-end" : "flex-start",
+      color: sort.key === k ? MD.primary : MD.outline
+    }
+  }, children, sort.key === k && React.createElement(MdIcon, {
+    name: sort.dir > 0 ? "arrow_upward" : "arrow_downward",
+    style: {
+      fontSize: 12
+    }
+  }));
+  return React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 20
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+      gap: 10
+    }
+  }, React.createElement(MdKPI, {
+    label: "Moléculas con presencia",
+    value: summary.count,
+    icon: "science",
+    color: MD.secondary,
+    sub: `${summary.noSale} sin venta en este alcance`,
+    delay: 0
+  }), React.createElement(MdKPI, {
+    label: `En Top ${topTarget}`,
+    value: summary.top3,
+    icon: "workspace_premium",
+    color: MD.primary,
+    sub: summary.count ? `${pct(summary.top3 / summary.count)} del portafolio` : "",
+    delay: 1
+  }), React.createElement(MdKPI, {
+    label: `En Top ${nearMax} (#1–${nearMax})`,
+    value: summary.top5,
+    icon: "podium",
+    color: MD.warn,
+    sub: `${summary.count ? pct(summary.top5 / summary.count) + " · " : ""}${summary.risk} en #${topTarget + 1}–${nearMax}`,
+    delay: 2
+  }), React.createElement(MdKPI, {
+    label: `Ventas propias ${periodShort}`,
+    value: fmtMetric(summary.mineCur, metric),
+    icon: "payments",
+    color: MD.tertiary,
+    badge: hasPrev && summary.growth != null ? {
+      text: fmtGrowth(summary.growth),
+      good: summary.growth >= 0
+    } : null,
+    sub: metric === "value" ? "USD lista" : "Unidades",
+    delay: 3
+  }), hasPrev && React.createElement(MdKPI, {
+    label: "IE del portafolio",
+    value: fmtIE(summary.ie),
+    icon: "speed",
+    color: summary.ie >= ieTarget ? MD.primary : MD.error,
+    sub: summary.ie >= ieTarget ? "Ganando participación" : "Perdiendo participación",
+    delay: 4,
+    help: `(1 + crecimiento de nuestras ventas) ÷ (1 + crecimiento del mercado) × 100 en el período ${periodShort}, sumando todas las moléculas donde tenemos presencia. Mayor a 100 = ganamos share.`
+  })), React.createElement(MdCard, {
+    variant: "outlined",
+    style: {
+      padding: 0,
+      gap: 0
+    }
+  }, React.createElement("div", {
+    style: {
+      padding: "16px 20px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      flexWrap: "wrap",
+      borderBottom: `1px solid ${MD.outlineVariant}80`
+    }
+  }, React.createElement("div", null, React.createElement("h3", {
+    style: {
+      fontSize: 17,
+      color: MD.onSurface
+    }
+  }, "Mi Portafolio por Molécula"), React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      marginTop: 2
+    }
+  }, "Posición de nuestro mejor ", metric === "value" ? "valor" : "volumen", " · share consolidado · ", periodShort)), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexWrap: "wrap"
+    }
+  }, React.createElement(MdSegmented, {
+    dense: true,
+    value: statusFilter === "risk" ? "top5" : statusFilter,
+    onChange: setStatusFilter,
+    options: [["all", `Todas (${rows.length})`, "list"], ["top3", `Top ${topTarget} (${summary.top3})`, "workspace_premium"], ["top5", `Top ${nearMax} #1–${nearMax} (${summary.top5})`, "podium"], ["out", `Fuera #${nearMax + 1}+ (${summary.out + summary.noSale})`, "trending_down"]]
+  }), React.createElement(MdButton, {
+    variant: "outlined",
+    compact: true,
+    onClick: onExport
+  }, React.createElement(MdIcon, {
+    name: "download",
+    style: {
+      fontSize: 18
+    }
+  }), " Exportar"))), React.createElement("div", {
+    style: {
+      overflowX: "auto"
+    }
+  }, React.createElement("div", {
+    style: {
+      minWidth: hasPrev ? 1040 : 800
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: cols,
+      gap: 8,
+      padding: "8px 14px",
+      borderBottom: `1px solid ${MD.surfaceContainer}`,
+      alignItems: "center"
+    }
+  }, React.createElement(SortH, {
+    k: "molecule",
+    align: "left"
+  }, "Molécula"), React.createElement(SortH, {
+    k: "mkt",
+    title: `Tamaño del mercado (${periodShort})`
+  }, "Mercado"), hasPrev && React.createElement(SortH, {
+    k: "mktGrowth",
+    title: `Crecimiento del mercado (${periodShort} vs año anterior)`
+  }, "Crec. Mdo"), React.createElement(SortH, {
+    k: "pos"
+  }, "Posición"), React.createElement(SortH, {
+    k: "share"
+  }, "Share"), hasPrev && React.createElement(SortH, {
+    k: "shareDelta",
+    title: `Cuántos puntos de share ganamos o perdimos vs el período anterior`
+  }, "Var. share"), hasPrev && React.createElement(SortH, {
+    k: "ie",
+    title: "Índice Evolutivo (>100 gana share)"
+  }, "IE"), React.createElement(SortH, {
+    k: "priceRel",
+    title: "Nuestro precio promedio ÷ precio promedio del mercado × 100. 100 = igual; 120 = 20% más caro; 85 = 15% más barato"
+  }, "Precio rel."), React.createElement(SortH, {
+    k: "gap",
+    title: `Lo que falta para alcanzar el #${topTarget}`
+  }, `Dist. Top ${topTarget}`), React.createElement("span", null)), shown.length === 0 && React.createElement("div", {
+    style: {
+      padding: 32,
+      textAlign: "center",
+      fontSize: 13,
+      color: MD.onSurfaceVariant
+    }
+  }, "No hay moléculas en esta categoría."), shown.map((r, i) => {
+    const st = statusOf(r.pos, topTarget, nearMargin);
+    return React.createElement("button", {
+      key: r.molecule,
+      className: "sl anim-slide",
+      onClick: () => onOpen(r.molecule),
+      style: {
+        display: "grid",
+        gridTemplateColumns: cols,
+        gap: 8,
+        padding: "10px 14px",
+        width: "100%",
+        border: "none",
+        borderBottom: `1px solid ${MD.surfaceContainer}`,
+        background: "transparent",
+        color: MD.onSurface,
+        textAlign: "left",
+        alignItems: "center",
+        borderLeft: `4px solid ${st.color}`,
+        animationDelay: `${Math.min(i, 15) * 20}ms`
+      }
+    }, React.createElement("div", {
+      style: {
+        minWidth: 0,
+        padding: "0 6px"
+      }
+    }, React.createElement("div", {
+      style: {
+        fontSize: 13,
+        fontWeight: 700,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, r.molecule), React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: MD.onSurfaceVariant,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, "Líder: ", r.leaderName)), React.createElement("div", {
+      className: "num",
+      style: {
+        textAlign: "right",
+        fontSize: 12,
+        fontWeight: 700,
+        padding: "0 6px"
+      }
+    }, fmtMetric(r.mkt, metric)), hasPrev && React.createElement("div", {
+      className: "num",
+      style: {
+        textAlign: "right",
+        fontSize: 12,
+        fontWeight: 700,
+        color: goodBad(r.mktGrowth),
+        padding: "0 6px"
+      }
+    }, fmtGrowth(r.mktGrowth)), React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "flex-end",
+        alignItems: "center",
+        gap: 6,
+        padding: "0 6px"
+      }
+    }, r.pos ? React.createElement(MedalBadge, {
+      pos: r.pos,
+      size: "xs"
+    }) : null, React.createElement("span", {
+      style: {
+        fontSize: 10,
+        fontWeight: 800,
+        padding: "2px 8px",
+        borderRadius: 999,
+        background: st.bg,
+        color: st.fg,
+        whiteSpace: "nowrap"
+      }
+    }, st.label)), React.createElement("div", {
+      className: "num",
+      style: {
+        textAlign: "right",
+        fontSize: 12,
+        fontWeight: 800,
+        color: MD.primary,
+        padding: "0 6px"
+      }
+    }, pct(r.share)), hasPrev && React.createElement("div", {
+      className: "num",
+      style: {
+        textAlign: "right",
+        fontSize: 12,
+        fontWeight: 700,
+        color: goodBad(r.shareDelta),
+        padding: "0 6px"
+      }
+    }, fmtPts(r.shareDelta)), hasPrev && React.createElement("div", {
+      style: {
+        textAlign: "right",
+        padding: "0 6px"
+      }
+    }, React.createElement(IEChip, {
+      ie: r.ie,
+      isNew: r.isNew,
+      size: 11,
+      ieTarget: ieTarget
+    })), React.createElement("div", {
+      className: "num",
+      style: {
+        textAlign: "right",
+        fontSize: 12,
+        fontWeight: 700,
+        color: MD.onSurfaceVariant,
+        padding: "0 6px"
+      }
+    }, r.priceRel == null ? "—" : Math.round(r.priceRel)), React.createElement("div", {
+      className: "num",
+      style: {
+        textAlign: "right",
+        fontSize: 12,
+        fontWeight: 700,
+        color: r.gap > 0 ? MD.warn : MD.primary,
+        padding: "0 6px"
+      }
+    }, r.pos == null ? "—" : r.gap > 0 ? "+" + fmtMetric(r.gap, metric) : "✓"), React.createElement(MdIcon, {
+      name: "chevron_right",
+      style: {
+        color: MD.outline,
+        fontSize: 20
+      }
+    }));
+  })))));
+}
+
+function FooterSignature({
+  brandName
+}) {
+  return React.createElement("div", {
+    style: {
+      marginTop: 48,
+      paddingTop: 16,
+      borderTop: `1px solid ${MD.outlineVariant}80`,
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      fontSize: 12,
+      color: MD.outline
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, React.createElement(MdIcon, {
+    name: "terminal",
+    style: {
+      fontSize: 16,
+      color: MD.primary
+    }
+  }), React.createElement("span", null, "Desarrollado por ", React.createElement("strong", {
+    style: {
+      color: MD.onSurface,
+      fontWeight: 600
+    }
+  }, "Hernando Sanoja"))), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, React.createElement("span", {
+    style: {
+      background: MD.primaryContainer,
+      color: MD.onPrimaryContainer,
+      padding: "2px 8px",
+      borderRadius: 999,
+      fontWeight: 700,
+      fontSize: 11
+    }
+  }, "Versión ", APP_VERSION), React.createElement("span", null, "•"), React.createElement("span", null, APP_NAME, " · ", brandName || "La Santé")));
+}
+
+function SettingsField({
+  label,
+  hint,
+  children
+}) {
+  return React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 6
+    }
+  }, React.createElement("label", {
+    style: {
+      fontSize: 12,
+      fontWeight: 700,
+      color: MD.onSurface
+    }
+  }, label), children, hint && React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: MD.onSurfaceVariant,
+      lineHeight: 1.4
+    }
+  }, hint));
+}
+
+function SettingsModal({
+  open,
+  onClose,
+  config,
+  onSave,
+  baseIndex,
+  periodSpec,
+  periodShort = "MAT"
+}) {
+  const [draft, setDraft] = useState(config);
+  const [section, setSection] = useState("company");
+  const [keyInput, setKeyInput] = useState("");
+  const [corpQ, setCorpQ] = useState("");
+  const [labQ, setLabQ] = useState("");
+  const hasData = !!(baseIndex && baseIndex.hasData);
+  useEffect(() => {
+    if (open) {
+      setDraft({
+        ...config,
+        myKeys: [...(config.myKeys || [])],
+        myCorps: [...(config.myCorps || [])],
+        myLabs: [...(config.myLabs || [])]
+      });
+      setKeyInput("");
+      setCorpQ("");
+      setLabQ("");
+    }
+  }, [open, config]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  const entities = useMemo(() => {
+    if (!open) return {
+      corps: [],
+      labs: []
+    };
+    const curIdx = periodSpec ? periodSpec.curIdx : [];
+    const buildList = (metaArr, selectedList) => {
+      const seen = new Set();
+      const fromData = (metaArr || []).map(item => {
+        seen.add(norm(item.name));
+        return {
+          name: item.name,
+          u: curIdx.length ? sumIdx(item.uM, curIdx) : 0,
+          inData: true
+        };
+      });
+      const extra = [];
+      for (const name of (selectedList || [])) {
+        const nk = norm(name);
+        if (nk && !seen.has(nk)) {
+          seen.add(nk);
+          extra.push({
+            name,
+            u: null,
+            inData: false
+          });
+        }
+      }
+      const selSet = new Set((selectedList || []).map(norm));
+      return [...extra, ...fromData].sort((a, b) => (selSet.has(norm(b.name)) ? 1 : 0) - (selSet.has(norm(a.name)) ? 1 : 0) || (b.u ?? -1) - (a.u ?? -1));
+    };
+    return {
+      corps: buildList(baseIndex?.corpMeta, draft.myCorps),
+      labs: buildList(baseIndex?.labMeta, draft.myLabs)
+    };
+  }, [open, baseIndex, periodSpec, draft.myCorps, draft.myLabs]);
+  const previewStats = useMemo(() => {
+    if (!open || !hasData) return null;
+    const isMineDraft = makeMineChecker(draft);
+    let products = 0;
+    const mols = new Set();
+    const pm = baseIndex.prodMeta;
+    for (let i = 0; i < pm.length; i++) {
+      const p = pm[i];
+      if (isMineDraft(p.corporation, p.laboratory)) {
+        products++;
+        mols.add(p.molecule);
+      }
+    }
+    return {
+      products,
+      molecules: mols.size
+    };
+  }, [open, hasData, baseIndex, draft.myKeys, draft.myCorps, draft.myLabs, draft.matchMode]);
+  if (!open) return null;
+  const setF = (k, v) => setDraft(d => ({
+    ...d,
+    [k]: v
+  }));
+  const addKey = () => {
+    const clean = keyInput.trim();
+    if (!clean) return;
+    if (!draft.myKeys.some(k => norm(k) === norm(clean))) {
+      setF("myKeys", [...draft.myKeys, clean]);
+    }
+    setKeyInput("");
+  };
+  const removeKey = idx => setF("myKeys", draft.myKeys.filter((_, i) => i !== idx));
+  const hasItem = (arr, val) => (arr || []).some(x => norm(x) === norm(val));
+  const toggleItem = (field, val) => {
+    const cur = draft[field] || [];
+    const exists = hasItem(cur, val);
+    setF(field, exists ? cur.filter(x => norm(x) !== norm(val)) : [...cur, val]);
+  };
+  const inputStyle = {
+    height: 40,
+    padding: "0 14px",
+    borderRadius: 12,
+    border: `1px solid ${MD.outlineVariant}`,
+    background: MD.surfaceContainerLowest,
+    color: MD.onSurface,
+    fontSize: 13,
+    fontWeight: 500,
+    outline: "none",
+    width: "100%"
+  };
+  const shownCorps = corpQ ? entities.corps.filter(c => norm(c.name).includes(norm(corpQ))) : entities.corps;
+  const shownLabs = labQ ? entities.labs.filter(l => norm(l.name).includes(norm(labQ))) : entities.labs;
+  const clampNum = (v, min, max, fallback) => {
+    const n = Number(v);
+    if (isNaN(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+  const handleSave = () => {
+    const sanitized = {
+      ...draft,
+      brandName: (draft.brandName || "").trim() || DEFAULT_CONFIG.brandName,
+      topTarget: Math.round(clampNum(draft.topTarget, 1, 10, DEFAULT_CONFIG.topTarget)),
+      nearMargin: Math.round(clampNum(draft.nearMargin, 1, 5, DEFAULT_CONFIG.nearMargin)),
+      ieTarget: Math.round(clampNum(draft.ieTarget, 50, 200, DEFAULT_CONFIG.ieTarget)),
+      priceCompMax: Math.round(clampNum(draft.priceCompMax, 50, 100, DEFAULT_CONFIG.priceCompMax)),
+      pricePremMin: Math.round(clampNum(draft.pricePremMin, 100, 250, DEFAULT_CONFIG.pricePremMin)),
+      trendThreshold: clampNum(draft.trendThreshold, 0.5, 25, DEFAULT_CONFIG.trendThreshold)
+    };
+    onSave(sanitized);
+    onClose();
+  };
+  return ReactDOM.createPortal(React.createElement("div", {
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-label": "Configuración de Monitor de Mercados",
+    onMouseDown: e => {
+      if (e.target === e.currentTarget) onClose();
+    },
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 120,
+      background: "rgba(23, 29, 26, 0.45)",
+      backdropFilter: "blur(4px)",
+      WebkitBackdropFilter: "blur(4px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 16
+    }
+  }, React.createElement("div", {
+    className: "anim-scale",
+    style: {
+      width: "100%",
+      maxWidth: 700,
+      maxHeight: "88vh",
+      display: "flex",
+      flexDirection: "column",
+      background: MD.surfaceContainerLow,
+      borderRadius: 28,
+      boxShadow: "var(--elev-3)",
+      border: `1px solid ${MD.outlineVariant}`,
+      overflow: "hidden"
+    }
+  }, React.createElement("div", {
+    style: {
+      padding: "18px 22px 14px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      background: MD.surfaceContainerLowest,
+      borderBottom: `1px solid ${MD.outlineVariant}80`
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12
+    }
+  }, React.createElement("div", {
+    style: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      background: MD.primaryContainer,
+      color: MD.primary,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: "settings",
+    fill: true,
+    style: {
+      fontSize: 22
+    }
+  })), React.createElement("div", null, React.createElement("h2", {
+    style: {
+      fontSize: 18,
+      color: MD.onSurface
+    }
+  }, "Configuración"), React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant
+    }
+  }, "Personaliza tus laboratorios, corporaciones y parámetros de análisis"))), React.createElement("button", {
+    className: "sl",
+    "aria-label": "Cerrar configuración",
+    onClick: onClose,
+    style: {
+      width: 36,
+      height: 36,
+      borderRadius: 999,
+      border: "none",
+      background: "transparent",
+      color: MD.onSurfaceVariant,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: "close",
+    style: {
+      fontSize: 22
+    }
+  }))), React.createElement("div", {
+    style: {
+      background: MD.surfaceContainerLowest,
+      padding: "0 16px"
+    }
+  }, React.createElement(MdTabs, {
+    value: section,
+    onChange: setSection,
+    tabs: [["company", "Empresa y Portafolio", "domain"], ["thresholds", "Metas y Umbrales", "ads_click"], ["prefs", "Preferencias", "tune"]]
+  })), React.createElement("div", {
+    style: {
+      flex: 1,
+      overflowY: "auto",
+      padding: 22,
+      display: "flex",
+      flexDirection: "column",
+      gap: 18
+    }
+  }, section === "company" && React.createElement(React.Fragment, null, React.createElement(SettingsField, {
+    label: "Nombre de la empresa / marca",
+    hint: "Se muestra debajo del logo en la pantalla inicial, en la pestaña del navegador y en el pie de página."
+  }, React.createElement("input", {
+    type: "text",
+    value: draft.brandName,
+    onChange: e => setF("brandName", e.target.value),
+    placeholder: "Ej. La Santé",
+    style: inputStyle
+  })), React.createElement("div", {
+    style: {
+      padding: 16,
+      borderRadius: 18,
+      background: MD.surfaceContainerLowest,
+      border: `1px solid ${MD.outlineVariant}`,
+      display: "flex",
+      flexDirection: "column",
+      gap: 14
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      flexWrap: "wrap",
+      gap: 10
+    }
+  }, React.createElement("div", null, React.createElement("h3", {
+    style: {
+      fontSize: 14,
+      color: MD.onSurface
+    }
+  }, "Identificación de Portafolio Propio"), React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: MD.onSurfaceVariant,
+      marginTop: 2
+    }
+  }, "Define qué corporaciones o laboratorios se marcan como “NUESTRO”.")), previewStats && React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      padding: "4px 10px",
+      borderRadius: 999,
+      background: previewStats.products > 0 ? MD.primaryContainer : MD.errorContainer,
+      color: previewStats.products > 0 ? MD.onPrimaryContainer : MD.onErrorContainer
+    }
+  }, previewStats.products, " productos · ", previewStats.molecules, " moléculas")), React.createElement(SettingsField, {
+    label: "Modo de coincidencia",
+    hint: draft.matchMode === "exact" ? "Usa únicamente las corporaciones y laboratorios marcados abajo (si no marcas ninguno, usa las palabras clave)." : "Detecta coincidencias parciales por palabra clave y suma cualquier corporación/laboratorio marcado abajo."
+  }, React.createElement(MdSegmented, {
+    fullWidth: true,
+    value: draft.matchMode,
+    onChange: v => setF("matchMode", v),
+    options: [["keywords", "Palabras clave + Selección", "search"], ["exact", "Solo selección exacta", "checklist"]]
+  })), React.createElement(SettingsField, {
+    label: "Palabras clave (Corporación o Laboratorio)",
+    hint: "No distingue mayúsculas ni acentos. Presiona Enter o “Agregar” para añadir una nueva."
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, React.createElement("input", {
+    type: "text",
+    value: keyInput,
+    onChange: e => setKeyInput(e.target.value),
+    onKeyDown: e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addKey();
+      }
+    },
+    placeholder: "Ej. la sante, pharmetique...",
+    style: inputStyle
+  }), React.createElement(MdButton, {
+    variant: "tonal",
+    compact: true,
+    onClick: addKey,
+    style: {
+      height: 40,
+      padding: "0 16px"
+    }
+  }, React.createElement(MdIcon, {
+    name: "add",
+    style: {
+      fontSize: 18
+    }
+  }), " Agregar")), React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 8,
+      marginTop: 4
+    }
+  }, draft.myKeys.length === 0 ? React.createElement("span", {
+    style: {
+      fontSize: 12,
+      color: MD.outline
+    }
+  }, "Sin palabras clave definidas.") : draft.myKeys.map((k, idx) => React.createElement("span", {
+    key: k + idx,
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      padding: "4px 8px 4px 12px",
+      borderRadius: 999,
+      background: MD.primaryContainer,
+      color: MD.onPrimaryContainer,
+      fontSize: 12,
+      fontWeight: 700
+    }
+  }, k, React.createElement("button", {
+    className: "sl",
+    "aria-label": `Quitar ${k}`,
+    onClick: () => removeKey(idx),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: MD.onPrimaryContainer,
+      width: 20,
+      height: 20,
+      borderRadius: 999,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: "close",
+    style: {
+      fontSize: 14
+    }
+  })))))), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+      gap: 12,
+      marginTop: 4
+    }
+  }, React.createElement("div", {
+    style: {
+      borderRadius: 14,
+      border: `1px solid ${MD.outlineVariant}`,
+      background: MD.surfaceContainerLow,
+      display: "flex",
+      flexDirection: "column",
+      overflow: "hidden"
+    }
+  }, React.createElement("div", {
+    style: {
+      padding: "10px 12px 6px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between"
+    }
+  }, React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 800,
+      color: MD.onSurfaceVariant,
+      textTransform: "uppercase"
+    }
+  }, "Corporaciones (", draft.myCorps.length, ")"), draft.myCorps.length > 0 && React.createElement("button", {
+    className: "sl",
+    onClick: () => setF("myCorps", []),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: MD.primary,
+      fontSize: 11,
+      fontWeight: 700,
+      padding: "2px 6px",
+      borderRadius: 8
+    }
+  }, "Limpiar")), React.createElement("div", {
+    style: {
+      padding: "0 8px 6px"
+    }
+  }, React.createElement("input", {
+    type: "text",
+    value: corpQ,
+    onChange: e => setCorpQ(e.target.value),
+    placeholder: "Filtrar corporaciones...",
+    style: {
+      ...inputStyle,
+      height: 32,
+      fontSize: 12
+    }
+  })), React.createElement("div", {
+    style: {
+      maxHeight: 170,
+      overflowY: "auto",
+      padding: "0 6px 6px"
+    }
+  }, shownCorps.slice(0, 80).map(c => React.createElement(MenuItem, {
+    key: c.name,
+    multi: true,
+    selected: hasItem(draft.myCorps, c.name),
+    sub: c.inData ? `${fmt(c.u)} uds ${periodShort}` : "Preseleccionado",
+    onClick: () => toggleItem("myCorps", c.name)
+  }, c.name)), !shownCorps.length && React.createElement("div", {
+    style: {
+      padding: 12,
+      fontSize: 12,
+      color: MD.outline,
+      textAlign: "center"
+    }
+  }, "Sin coincidencias"))), React.createElement("div", {
+    style: {
+      borderRadius: 14,
+      border: `1px solid ${MD.outlineVariant}`,
+      background: MD.surfaceContainerLow,
+      display: "flex",
+      flexDirection: "column",
+      overflow: "hidden"
+    }
+  }, React.createElement("div", {
+    style: {
+      padding: "10px 12px 6px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between"
+    }
+  }, React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 800,
+      color: MD.onSurfaceVariant,
+      textTransform: "uppercase"
+    }
+  }, "Laboratorios (", draft.myLabs.length, ")"), draft.myLabs.length > 0 && React.createElement("button", {
+    className: "sl",
+    onClick: () => setF("myLabs", []),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: MD.primary,
+      fontSize: 11,
+      fontWeight: 700,
+      padding: "2px 6px",
+      borderRadius: 8
+    }
+  }, "Limpiar")), React.createElement("div", {
+    style: {
+      padding: "0 8px 6px"
+    }
+  }, React.createElement("input", {
+    type: "text",
+    value: labQ,
+    onChange: e => setLabQ(e.target.value),
+    placeholder: "Filtrar laboratorios...",
+    style: {
+      ...inputStyle,
+      height: 32,
+      fontSize: 12
+    }
+  })), React.createElement("div", {
+    style: {
+      maxHeight: 170,
+      overflowY: "auto",
+      padding: "0 6px 6px"
+    }
+  }, shownLabs.slice(0, 80).map(l => React.createElement(MenuItem, {
+    key: l.name,
+    multi: true,
+    selected: hasItem(draft.myLabs, l.name),
+    sub: l.inData ? `${fmt(l.u)} uds ${periodShort}` : "Preseleccionado",
+    onClick: () => toggleItem("myLabs", l.name)
+  }, l.name)), !shownLabs.length && React.createElement("div", {
+    style: {
+      padding: 12,
+      fontSize: 12,
+      color: MD.outline,
+      textAlign: "center"
+    }
+  }, "Sin coincidencias")))), !hasData && React.createElement("div", {
+    style: {
+      padding: 12,
+      borderRadius: 12,
+      background: MD.surfaceContainer,
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, React.createElement(MdIcon, {
+    name: "info",
+    style: {
+      fontSize: 18,
+      color: MD.tertiary
+    }
+  }), "Carga un archivo CSV o los datos demo para ver y seleccionar también el resto de corporaciones y laboratorios del mercado."))), section === "thresholds" && React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+      gap: 16
+    }
+  }, React.createElement(SettingsField, {
+    label: "Meta de posición (Top N)",
+    hint: "Define el objetivo de liderazgo en rankings, portafolio y argumentos (1 a 10)."
+  }, React.createElement("input", {
+    type: "number",
+    min: 1,
+    max: 10,
+    value: draft.topTarget,
+    onChange: e => setF("topTarget", e.target.value),
+    style: inputStyle
+  })), React.createElement(SettingsField, {
+    label: "Margen “Cerca de la meta”",
+    hint: `Posiciones por debajo del Top ${draft.topTarget || 3} consideradas cercanas (ej. +2 = #${(Number(draft.topTarget) || 3) + 1} a #${(Number(draft.topTarget) || 3) + (Number(draft.nearMargin) || 2)}).`
+  }, React.createElement("input", {
+    type: "number",
+    min: 1,
+    max: 5,
+    value: draft.nearMargin,
+    onChange: e => setF("nearMargin", e.target.value),
+    style: inputStyle
+  })), React.createElement(SettingsField, {
+    label: "Índice Evolutivo (IE) objetivo",
+    hint: "Valor mínimo considerado positivo (por defecto 100 = mantiene/gana share)."
+  }, React.createElement("input", {
+    type: "number",
+    min: 50,
+    max: 200,
+    value: draft.ieTarget,
+    onChange: e => setF("ieTarget", e.target.value),
+    style: inputStyle
+  })), React.createElement(SettingsField, {
+    label: "Umbral de tendencia estable (±%)",
+    hint: "Variación mínima para clasificar el mercado como en crecimiento o descenso."
+  }, React.createElement("input", {
+    type: "number",
+    min: 0.5,
+    max: 25,
+    step: 0.5,
+    value: draft.trendThreshold,
+    onChange: e => setF("trendThreshold", e.target.value),
+    style: inputStyle
+  })), React.createElement(SettingsField, {
+    label: "Precio competitivo (índice ≤)",
+    hint: "Activa el argumento de precio competitivo cuando nuestro índice es menor o igual a este valor (ej. 95)."
+  }, React.createElement("input", {
+    type: "number",
+    min: 50,
+    max: 100,
+    value: draft.priceCompMax,
+    onChange: e => setF("priceCompMax", e.target.value),
+    style: inputStyle
+  })), React.createElement(SettingsField, {
+    label: "Posicionamiento premium (índice ≥)",
+    hint: "Activa el argumento premium cuando el índice de precio supera este valor con share > 10% (ej. 110)."
+  }, React.createElement("input", {
+    type: "number",
+    min: 100,
+    max: 250,
+    value: draft.pricePremMin,
+    onChange: e => setF("pricePremMin", e.target.value),
+    style: inputStyle
+  }))), section === "prefs" && React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 18
+    }
+  }, React.createElement(SettingsField, {
+    label: "Región inicial al cargar un archivo",
+    hint: "Texto a buscar en el nombre de la región al abrir un CSV (ej. “caracas”). Déjalo vacío para iniciar en Nacional."
+  }, React.createElement("input", {
+    type: "text",
+    value: draft.defaultRegionQuery,
+    onChange: e => setF("defaultRegionQuery", e.target.value),
+    placeholder: "Ej. caracas (vacío = Nacional)",
+    style: inputStyle
+  })), React.createElement(SettingsField, {
+    label: "Métrica por defecto",
+    hint: "Unidad de análisis inicial al abrir la aplicación o cargar datos."
+  }, React.createElement(MdSegmented, {
+    fullWidth: true,
+    value: draft.defaultMetric,
+    onChange: v => setF("defaultMetric", v),
+    options: [["units", "Unidades", "numbers"], ["value", "USD (Valor)", "payments"]]
+  })), React.createElement(SettingsField, {
+    label: "Agrupación por defecto",
+    hint: "Nivel de consolidación inicial en rankings y portafolio."
+  }, React.createElement(MdSegmented, {
+    fullWidth: true,
+    value: draft.defaultRankBy,
+    onChange: v => setF("defaultRankBy", v),
+    options: [["product", "Producto", "medication"], ["sku", "SKU", "inventory_2"], ["laboratory", "Laboratorio", "domain"]]
+  })), React.createElement(SettingsField, {
+    label: "Período de análisis por defecto",
+    hint: "Ventana de tiempo inicial al cargar los datos (puedes cambiarla en cualquier momento desde la barra superior)."
+  }, React.createElement(MdSegmented, {
+    fullWidth: true,
+    value: draft.defaultPeriod || "mat",
+    onChange: v => setF("defaultPeriod", v),
+    options: [["mat", "MAT 12m", "calendar_month"], ["ytd", "YTD", "date_range"], ["qtr", "Trimestre", "view_week"], ["mth", "Último Mes", "today"]]
+  })), React.createElement(SettingsField, {
+    label: "Formato de exportación CSV",
+    hint: "Punto y coma (;) con decimales en coma funciona directo en Excel en español; coma (,) es estándar internacional."
+  }, React.createElement(MdSegmented, {
+    fullWidth: true,
+    value: draft.csvSeparator,
+    onChange: v => setF("csvSeparator", v),
+    options: [[";", "Excel Español (;)", "table_view"], [",", "Estándar (,)", "code"]]
+  })))), React.createElement("div", {
+    style: {
+      padding: "14px 22px",
+      background: MD.surfaceContainerLowest,
+      borderTop: `1px solid ${MD.outlineVariant}80`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      flexWrap: "wrap"
+    }
+  }, React.createElement(MdButton, {
+    variant: "text",
+    compact: true,
+    onClick: () => setDraft({
+      ...DEFAULT_CONFIG,
+      myKeys: [...DEFAULT_CONFIG.myKeys],
+      myCorps: [...DEFAULT_CONFIG.myCorps],
+      myLabs: [...DEFAULT_CONFIG.myLabs]
+    }),
+    style: {
+      color: MD.error
+    }
+  }, React.createElement(MdIcon, {
+    name: "restart_alt",
+    style: {
+      fontSize: 18
+    }
+  }), " Restaurar valores"), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, React.createElement(MdButton, {
+    variant: "outlined",
+    compact: true,
+    onClick: onClose
+  }, "Cancelar"), React.createElement(MdButton, {
+    variant: "filled",
+    compact: true,
+    onClick: handleSave
+  }, React.createElement(MdIcon, {
+    name: "check",
+    style: {
+      fontSize: 18
+    }
+  }), " Guardar cambios"))))), document.body);
+}
+
+function buildDemo() {
+  const mols = ["Acetaminofén", "Ibuprofeno", "Losartán", "Atorvastatina", "Amoxicilina", "Omeprazol", "Metformina"];
+  const brand = {
+    "Acetaminofén": "Febrix",
+    "Ibuprofeno": "Ibuflam",
+    "Losartán": "Losarten",
+    "Atorvastatina": "Lipitar",
+    "Amoxicilina": "Amoxil-S",
+    "Omeprazol": "Gastrol",
+    "Metformina": "Glucofin"
+  };
+  const basePrice = {
+    "Acetaminofén": 1.8,
+    "Ibuprofeno": 2.4,
+    "Losartán": 4.5,
+    "Atorvastatina": 6.2,
+    "Amoxicilina": 3.9,
+    "Omeprazol": 3.1,
+    "Metformina": 2.8
+  };
+  const regions = ["CAPITAL CARACAS", "ORIENTE", "OCCIDENTE", "CENTRO", "ZULIA", "LOS ANDES"];
+  const corps = ["PHARMETIQUE CORP", "BIOFARMA S.A.", "FARMA GLOBAL", "MEDICINAS DEL NORTE"];
+  const labsMap = {
+    "PHARMETIQUE CORP": ["PHARMETIQUE", "LA SANTE"],
+    "BIOFARMA S.A.": ["BIOFARMA"],
+    "FARMA GLOBAL": ["GENFARMA"],
+    "MEDICINAS DEL NORTE": ["LAB NORTE"]
+  };
+  const labPrice = {
+    PHARMETIQUE: 0.95,
+    "LA SANTE": 1.1,
+    BIOFARMA: 1.25,
+    GENFARMA: 0.8,
+    "LAB NORTE": 1.0
+  };
+  const conc = {
+    "Acetaminofén": ["500 mg", "650 mg"],
+    "Ibuprofeno": ["400 mg", "600 mg"],
+    "Losartán": ["50 mg", "100 mg"],
+    "Atorvastatina": ["20 mg", "40 mg"],
+    "Amoxicilina": ["500 mg", "875 mg"],
+    "Omeprazol": ["20 mg", "40 mg"],
+    "Metformina": ["850 mg", "1000 mg"]
+  };
+  const months = [];
+  for (let i = 0; i < 24; i++) {
+    const d = new Date(2024, 10 + i, 1);
+    const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    months.push({
+      mk,
+      label: labelOfMonth(mk)
+    });
+  }
+  const n = months.length;
+  const pickR = a => a[Math.floor(Math.random() * a.length)];
+  const recs = [];
+  for (let i = 0; i < 2000; i++) {
+    const mol = pickR(mols),
+      reg = pickR(regions),
+      corp = pickR(corps),
+      lab = pickR(labsMap[corp]);
+    const ps = pickR(["10", "20", "30"]),
+      pc = pickR(conc[mol]);
+    const ours = corp === "PHARMETIQUE CORP";
+    const prod = ours && lab === "LA SANTE" ? brand[mol] : `${mol} ${lab}`;
+    const price = basePrice[mol] * labPrice[lab] * (parseInt(ps) / 20) * (0.9 + Math.random() * 0.2);
+    const units = new Array(n).fill(0),
+      value = new Array(n).fill(0);
+    for (let m = 0; m < n; m++) {
+      const tf = 1 + m * 0.02 * (ours ? 1.5 : 0.8);
+      units[m] = Math.floor((Math.random() * 150 + 40) * (ours ? 1.6 : 1) * tf);
+      value[m] = units[m] * price * (1 + m * 0.004);
+    }
+    recs.push({
+      region: reg,
+      corporation: corp,
+      laboratory: lab,
+      product: prod,
+      molecule: mol,
+      packSize: ps,
+      packConcentration: pc,
+      packVolume: "",
+      pack: `${pc} x ${ps} uds`,
+      channel: pickR(["Retail", "Institucional", "Clínicas"]),
+      productTypeClass: pickR(["Genérico", "Marca"]),
+      isMine: isMine(corp, lab),
+      units,
+      value
+    });
+  }
+  return {
+    recs,
+    months
+  };
+}
+
+function App() {
+  const [config, setConfig] = useState(() => loadConfig());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [rawData, setRawData] = useState(null);
+  const [months, setMonths] = useState([]);
+  const [hasValue, setHasValue] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [rowCount, setRowCount] = useState(0);
+  const [error, setError] = useState(null);
+  const [fileName, setFileName] = useState("");
+  const rowRef = useRef(0);
+  const searchRef = useRef(null);
+  const [tab, setTab] = useState("molecules");
+  const [selectedMolecule, setSelectedMolecule] = useState(null);
+  const [focusProduct, setFocusProduct] = useState(null);
+  const [molSearch, setMolSearch] = useState("");
+  const [scope, setScope] = useState(NAT);
+  const [period, setPeriod] = useState(() => loadConfig().defaultPeriod || "mat");
+  const [rankBy, setRankBy] = useState(() => loadConfig().defaultRankBy || "sku");
+  const [metric, setMetric] = useState(() => loadConfig().defaultMetric || "units");
+
+  useEffect(() => {
+    document.title = `${APP_NAME} - ${config.brandName || "La Santé"}`;
+  }, [config.brandName]);
+
+  const handleSaveConfig = useCallback(next => {
+    setConfig(next);
+    saveConfig(next);
+    if (next.defaultMetric && (next.defaultMetric === "units" || hasValue)) setMetric(next.defaultMetric);
+    if (next.defaultRankBy) setRankBy(next.defaultRankBy);
+    if (next.defaultPeriod) setPeriod(next.defaultPeriod);
+  }, [hasValue]);
+
+  const [presence, setPresence] = useState("all");
+  const [listLimit, setListLimit] = useState(100);
+  const [pSort, setPSort] = useState({
+    key: "mkt",
+    dir: -1
+  });
+  const [pStatus, setPStatus] = useState("all");
+  const [fChannel, setFChannel] = useState([]);
+  const [fPackSize, setFPackSize] = useState([]);
+  const [fPackConc, setFPackConc] = useState([]);
+  const [fTypeClass, setFTypeClass] = useState([]);
+  const papaLoaded = !!window.Papa;
+  const n = months.length;
+  const periodSpec = useMemo(() => resolvePeriod(months, period), [months, period]);
+  const {
+    hasPrev,
+    short: periodShort,
+    label: periodLabel,
+    monthsCount: periodMonths,
+    desc: periodDesc,
+    reqHint: periodReqHint
+  } = periodSpec;
+
+  useEffect(() => {
+    const h = e => {
+      const tag = (e.target.tagName || "").toLowerCase();
+      if (e.key === "/" && tag !== "input" && tag !== "textarea") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  const loadRecords = useCallback((recs, mths, name, withValue) => {
+    setMonths(mths);
+    setHasValue(withValue);
+    setMetric(withValue ? config.defaultMetric || "units" : "units");
+    setRankBy(config.defaultRankBy || "sku");
+    setPeriod(config.defaultPeriod || "mat");
+    const rq = norm(config.defaultRegionQuery || "");
+    const matchReg = rq ? recs.find(r => norm(r.region).includes(rq)) : null;
+    setScope(matchReg ? matchReg.region : NAT);
+    setRawData(recs);
+    setFileName(name);
+    setProgress(100);
+    setTimeout(() => setLoading(false), 250);
+  }, [config.defaultMetric, config.defaultRankBy, config.defaultPeriod, config.defaultRegionQuery]);
+
+  const handleLoadDemoData = useCallback(() => {
+    setError(null);
+    setLoading(true);
+    setProgress(15);
+    setRowCount(0);
+    setTimeout(() => {
+      setProgress(60);
+      setRowCount(900);
+    }, 200);
+    setTimeout(() => {
+      const {
+        recs,
+        months
+      } = buildDemo();
+      rowRef.current = recs.length;
+      setRowCount(recs.length);
+      loadRecords(recs, months, "Datos demo", true);
+    }, 450);
+  }, [loadRecords]);
+
+  const handleFile = useCallback(file => {
+    const PapaLib = window.Papa;
+    if (!PapaLib) return;
+    setError(null);
+    setLoading(true);
+    setProgress(0);
+    setRowCount(0);
+    rowRef.current = 0;
+    const agg = new Map();
+    let spec = null,
+      aborted = false,
+      lastUi = 0;
+    const fail = msg => {
+      aborted = true;
+      setError(msg);
+      setLoading(false);
+    };
+    PapaLib.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      chunkSize: 4 * 1024 * 1024,
+      chunk: (results, parser) => {
+        if (spec === null) {
+          const fields = results.meta?.fields || [];
+          if (!fields.includes(MOL_COL)) {
+            parser.abort();
+            return fail(`No se encontró la columna "${MOL_COL}". Verifica que sea el export correcto.`);
+          }
+          spec = parseMonthColumns(fields);
+          if (!spec.unitCols.length) {
+            parser.abort();
+            return fail('No se encontraron columnas de unidades ("Sales Units").');
+          }
+        }
+        const nm = spec.months.length,
+          uCols = spec.unitCols,
+          vCols = spec.valueCols;
+        for (const row of results.data) {
+          const mol = (row[MOL_COL] || "").trim();
+          if (!mol) continue;
+          const region = (row["Region"] || "").trim() || "SIN REGIÓN";
+          const corp = (row["Corporation"] || "").trim(),
+            lab = (row["Laboratory"] || "").trim(),
+            prod = (row["Product"] || "").trim();
+          const ps = (row["Pack Size"] || "").trim(),
+            pc = (row["Pack Concentration"] || "").trim(),
+            pv = (row["Pack Volume"] || "").trim();
+          const ch = (row["Channel"] || "").trim(),
+            ptc = (row["Product Type Class"] || "").trim();
+          const pack = (row["Pack"] || "").trim() || `${pc} x ${ps} uds`.trim();
+          const key = `${region}|${corp}|${lab}|${prod}|${mol}|${pack}|${ps}|${pc}|${pv}|${ch}|${ptc}`;
+          let rec = agg.get(key);
+          if (!rec) {
+            rec = {
+              region,
+              corporation: corp,
+              laboratory: lab,
+              product: prod,
+              molecule: mol,
+              packSize: ps,
+              packConcentration: pc,
+              packVolume: pv,
+              pack,
+              channel: ch,
+              productTypeClass: ptc,
+              isMine: isMine(corp, lab),
+              units: new Float64Array(nm),
+              value: new Float64Array(nm)
+            };
+            agg.set(key, rec);
+          }
+          for (let j = 0; j < uCols.length; j++) rec.units[uCols[j].i] += toNum(row[uCols[j].f]);
+          for (let j = 0; j < vCols.length; j++) rec.value[vCols[j].i] += toNum(row[vCols[j].f]);
+          rowRef.current++;
+        }
+        const now = performance.now();
+        if (now - lastUi > 120) {
+          lastUi = now;
+          setProgress(Math.min(99, (results.meta?.cursor || 0) / (file.size || 1) * 100));
+          setRowCount(rowRef.current);
+        }
+      },
+      complete: () => {
+        if (aborted) return;
+        const recs = [...agg.values()];
+        if (!recs.length) return fail("El archivo no contiene filas con molécula.");
+        setRowCount(rowRef.current);
+        loadRecords(recs, spec.months, file.name, spec.valueCols.length > 0);
+      },
+      error: err => fail("Error leyendo el archivo: " + (err?.message || err))
+    });
+  }, [loadRecords]);
+
+  // Índice base independiente del período: solo corre al cargar CSV o cambiar configuración de empresa
+  const baseIndex = useMemo(() => {
+    const byMolecule = new Map(),
+      molMap = new Map(),
+      prodMap = new Map(),
+      regMap = new Map(),
+      corpMap = new Map(),
+      labMap = new Map();
+    if (!rawData || !rawData.length) return {
+      hasData: false,
+      byMolecule,
+      molMap,
+      molMeta: [],
+      ownMolecules: [],
+      prodMeta: [],
+      regMeta: [],
+      corpMeta: [],
+      labMeta: []
+    };
+    const isMineFast = makeMineChecker(config);
+    const nm = n || (rawData[0]?.units?.length || 0);
+    for (let ri = 0; ri < rawData.length; ri++) {
+      const r = rawData[ri];
+      const mineFlag = isMineFast(r.corporation, r.laboratory);
+      r.isMine = mineFlag;
+      const uArr = r.units,
+        vArr = r.value;
+      let arr = byMolecule.get(r.molecule);
+      if (!arr) {
+        arr = [];
+        byMolecule.set(r.molecule, arr);
+      }
+      arr.push(r);
+      let m = molMap.get(r.molecule);
+      if (!m) {
+        m = {
+          name: r.molecule,
+          n: norm(r.molecule),
+          uM: new Float64Array(nm),
+          vM: new Float64Array(nm),
+          skus: new Set(),
+          hasMine: false
+        };
+        molMap.set(r.molecule, m);
+      }
+      m.skus.add(`${r.product}|${r.pack}`);
+      if (mineFlag) m.hasMine = true;
+      const pk = `${r.molecule}|${r.laboratory}|${r.product}`;
+      let p = prodMap.get(pk);
+      if (!p) {
+        p = {
+          key: pk,
+          product: r.product,
+          laboratory: r.laboratory,
+          corporation: r.corporation,
+          molecule: r.molecule,
+          isMine: mineFlag,
+          uM: new Float64Array(nm),
+          n: norm(`${r.product} ${r.laboratory} ${r.corporation}`)
+        };
+        prodMap.set(pk, p);
+      } else if (mineFlag) {
+        p.isMine = true;
+      }
+      let reg = regMap.get(r.region);
+      if (!reg) {
+        reg = {
+          name: r.region,
+          uM: new Float64Array(nm)
+        };
+        regMap.set(r.region, reg);
+      }
+      let corp = r.corporation ? corpMap.get(r.corporation) : null;
+      if (r.corporation && !corp) {
+        corp = {
+          name: r.corporation,
+          uM: new Float64Array(nm)
+        };
+        corpMap.set(r.corporation, corp);
+      }
+      let lab = r.laboratory ? labMap.get(r.laboratory) : null;
+      if (r.laboratory && !lab) {
+        lab = {
+          name: r.laboratory,
+          uM: new Float64Array(nm)
+        };
+        labMap.set(r.laboratory, lab);
+      }
+      for (let i = 0; i < nm; i++) {
+        const u = uArr[i],
+          v = vArr[i];
+        m.uM[i] += u;
+        m.vM[i] += v;
+        p.uM[i] += u;
+        reg.uM[i] += u;
+        if (corp) corp.uM[i] += u;
+        if (lab) lab.uM[i] += u;
+      }
+    }
+    const molMeta = [...molMap.values()].map(({
+      skus,
+      ...x
+    }) => ({
+      ...x,
+      totalProducts: skus.size
+    }));
+    const cleanMolMap = new Map(molMeta.map(m => [m.name, m]));
+    return {
+      hasData: true,
+      byMolecule,
+      molMap: cleanMolMap,
+      molMeta,
+      ownMolecules: molMeta.filter(m => m.hasMine),
+      prodMeta: [...prodMap.values()],
+      regMeta: [...regMap.values()],
+      corpMeta: [...corpMap.values()],
+      labMeta: [...labMap.values()]
+    };
+  }, [rawData, n, config.myKeys, config.myCorps, config.myLabs, config.matchMode]);
+
+  // Proyección instantánea por período sobre totales mensuales pre-agregados
+  const {
+    molecules,
+    products,
+    myProducts
+  } = useMemo(() => {
+    if (!baseIndex.hasData) return {
+      molecules: [],
+      products: [],
+      myProducts: []
+    };
+    const curIdx = periodSpec.curIdx;
+    const molecules = baseIndex.molMeta.map(m => ({
+      name: m.name,
+      n: m.n,
+      totalProducts: m.totalProducts,
+      hasMine: m.hasMine,
+      uCur: sumIdx(m.uM, curIdx),
+      vCur: sumIdx(m.vM, curIdx)
+    })).sort((a, b) => b.uCur - a.uCur);
+    const products = baseIndex.prodMeta.map(p => ({
+      key: p.key,
+      product: p.product,
+      laboratory: p.laboratory,
+      corporation: p.corporation,
+      molecule: p.molecule,
+      isMine: p.isMine,
+      n: p.n,
+      uCur: sumIdx(p.uM, curIdx)
+    })).sort((a, b) => b.isMine - a.isMine || b.uCur - a.uCur);
+    return {
+      molecules,
+      products,
+      myProducts: products.filter(p => p.isMine)
+    };
+  }, [baseIndex, periodSpec]);
+
+  const regionOptions = useMemo(() => {
+    if (!baseIndex.hasData) return [];
+    const curIdx = periodSpec.curIdx;
+    let tot = 0;
+    const regs = baseIndex.regMeta.map(reg => {
+      const u = sumIdx(reg.uM, curIdx);
+      tot += u;
+      return [reg.name, u];
+    }).sort((a, b) => b[1] - a[1]);
+    return [{
+      value: NAT,
+      label: "Nacional",
+      icon: "public",
+      sub: `Todas las regiones (${regs.length})`,
+      divider: true
+    }, ...regs.map(([name, u]) => ({
+      value: name,
+      label: titleCase(name),
+      icon: "location_on",
+      sub: `${pct(tot ? u / tot : 0)} del mercado · ${fmt(u)} uds ${periodShort}`
+    }))];
+  }, [baseIndex, periodSpec, periodShort]);
+
+  const selectMol = useCallback((molName, product) => {
+    setSelectedMolecule(baseIndex.molMap.get(molName) || null);
+    setFocusProduct(product ? {
+      product: product.product,
+      laboratory: product.laboratory
+    } : null);
+    setFChannel([]);
+    setFPackSize([]);
+    setFPackConc([]);
+    setFTypeClass([]);
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  }, [baseIndex]);
+
+  const filterOptions = useMemo(() => {
+    if (!selectedMolecule) return {
+      packSizes: [],
+      packConcs: [],
+      channels: [],
+      typeClasses: []
+    };
+    let d = baseIndex.byMolecule.get(selectedMolecule.name) || [];
+    if (scope !== NAT) d = d.filter(r => r.region === scope);
+    const uniq = k => [...new Set(d.map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es", {
+      numeric: true
+    }));
+    return {
+      packSizes: uniq("packSize"),
+      packConcs: uniq("packConcentration"),
+      channels: uniq("channel"),
+      typeClasses: uniq("productTypeClass")
+    };
+  }, [baseIndex, selectedMolecule, scope]);
+
+  const analysis = useMemo(() => {
+    if (!selectedMolecule) return null;
+    const all = baseIndex.byMolecule.get(selectedMolecule.name) || [];
+    const pass = r => (!fChannel.length || fChannel.includes(r.channel)) && (!fPackSize.length || fPackSize.includes(r.packSize)) && (!fPackConc.length || fPackConc.includes(r.packConcentration)) && (!fTypeClass.length || fTypeClass.includes(r.productTypeClass));
+    const res = rankRows(all, {
+      scope,
+      rankBy,
+      metric,
+      pass,
+      n,
+      periodSpec
+    });
+    let myPosNat = null;
+    if (scope !== NAT) {
+      const nat = rankRows(all, {
+        scope: NAT,
+        rankBy,
+        metric,
+        pass,
+        n,
+        withMonthly: false,
+        withFiltered: false,
+        periodSpec
+      });
+      const i = nat.items.findIndex(x => x.isMine);
+      if (i >= 0) myPosNat = i + 1;
+    }
+    const myIdx = res.items.findIndex(x => x.isMine);
+    return {
+      ...res,
+      myIdx,
+      myItem: myIdx >= 0 ? res.items[myIdx] : null,
+      myPos: myIdx >= 0 ? myIdx + 1 : null,
+      myPosNat,
+      myProducts: all.filter(r => r.isMine)
+    };
+  }, [baseIndex, periodSpec, selectedMolecule, scope, fChannel, fPackSize, fPackConc, fTypeClass, rankBy, metric, n]);
+
+  const portfolioBase = useMemo(() => {
+    if (selectedMolecule || tab !== "portfolio" || !baseIndex.hasData) return null;
+    const rows = [];
+    let mineCur = 0,
+      minePrev = 0,
+      mktCurS = 0,
+      mktPrevS = 0;
+    const ownMols = baseIndex.ownMolecules;
+    for (let mi = 0; mi < ownMols.length; mi++) {
+      const m = ownMols[mi];
+      const res = rankRows(baseIndex.byMolecule.get(m.name) || [], {
+        scope,
+        rankBy,
+        metric,
+        n,
+        withMonthly: false,
+        withFiltered: false,
+        periodSpec
+      });
+      const it = res.items,
+        bi = it.findIndex(x => x.isMine),
+        mine = res.mine;
+      const pos = bi >= 0 ? bi + 1 : null;
+      rows.push({
+        molecule: m.name,
+        mkt: res.mkt.cur,
+        mktGrowth: res.mkt.growth,
+        pos,
+        competitors: it.length,
+        share: mine?.share || 0,
+        shareDelta: mine && mine.sharePrev != null ? mine.share - mine.sharePrev : null,
+        ie: mine?.ie ?? null,
+        isNew: mine?.isNew,
+        priceRel: mine?.priceRel ?? null,
+        gap: pos && pos > config.topTarget && it[config.topTarget - 1] ? it[config.topTarget - 1].cur - it[bi].cur + 1 : 0,
+        leaderName: it[0] ? `${it[0].name}${it[0].isMine ? " (nuestro)" : ""}` : "—"
+      });
+      if (mine) {
+        mineCur += mine.cur;
+        minePrev += mine.prev;
+        mktCurS += res.mkt.cur;
+        mktPrevS += res.mkt.prev;
+      }
+    }
+    const growth = minePrev > 0 ? mineCur / minePrev - 1 : null,
+      mktG = mktPrevS > 0 ? mktCurS / mktPrevS - 1 : null;
+    const nearMax = config.topTarget + config.nearMargin;
+    return {
+      rows,
+      summary: {
+        count: rows.length,
+        top3: rows.filter(r => r.pos && r.pos <= config.topTarget).length,
+        top5: rows.filter(r => r.pos && r.pos <= nearMax).length,
+        risk: rows.filter(r => r.pos > config.topTarget && r.pos <= nearMax).length,
+        out: rows.filter(r => r.pos > nearMax).length,
+        noSale: rows.filter(r => !r.pos).length,
+        mineCur,
+        growth,
+        ie: growth != null && mktG != null ? (1 + growth) / (1 + mktG) * 100 : null
+      }
+    };
+  }, [selectedMolecule, tab, baseIndex, periodSpec, scope, rankBy, metric, n, config.topTarget, config.nearMargin]);
+
+  const portfolio = useMemo(() => {
+    if (!portfolioBase) return null;
+    const {
+      key,
+      dir
+    } = pSort;
+    const val = r => key === "molecule" ? r.molecule : key === "pos" ? r.pos ?? 9999 : key === "gap" ? r.pos == null ? Infinity : r.gap : r[key] ?? -Infinity;
+    const rows = [...portfolioBase.rows].sort((a, b) => {
+      const x = val(a),
+        y = val(b);
+      return (typeof x === "string" ? x.localeCompare(y, "es") : x - y) * dir;
+    });
+    return {
+      rows,
+      summary: portfolioBase.summary
+    };
+  }, [portfolioBase, pSort]);
+
+  const exportPortfolio = useCallback(() => {
+    if (!portfolio) return;
+    const sep = config.csvSeparator || ";";
+    const rows = [["Molécula", `Mercado ${periodShort} (${metricUnit(metric)})`, "Crec. mercado %", "Posición", "Estado", "Share %", "Var. share pts", "IE", "Precio relativo", `Distancia Top ${config.topTarget} (${metricUnit(metric)})`, "Líder"]];
+    portfolio.rows.forEach(r => rows.push([r.molecule, Math.round(r.mkt), dec(r.mktGrowth != null ? r.mktGrowth * 100 : null, 1, sep), r.pos ?? "", statusOf(r.pos, config.topTarget, config.nearMargin).label, dec(r.share * 100, 2, sep), dec(r.shareDelta != null ? r.shareDelta * 100 : null, 2, sep), dec(r.ie, 0, sep), dec(r.priceRel, 0, sep), r.pos ? Math.round(r.gap) : "", r.leaderName]));
+    downloadCSV(`Portafolio_${scopeLabel(scope)}_${period}_${metric}_${rankBy}.csv`, rows, sep);
+  }, [portfolio, scope, period, periodShort, metric, rankBy, config.csvSeparator, config.topTarget, config.nearMargin]);
+
+  const deferredSearch = useDeferredValue(molSearch);
+  const overviewList = useMemo(() => {
+    const tokens = norm(deferredSearch).split(/\s+/).filter(Boolean);
+    let list = molecules;
+    if (presence === "mine") list = list.filter(m => m.hasMine);else if (presence === "none") list = list.filter(m => !m.hasMine);
+    if (tokens.length) {
+      const match = s => tokens.every(t => s.includes(t));
+      const viaProduct = new Set(products.filter(p => match(p.n)).map(p => p.molecule));
+      list = list.filter(m => match(m.n) || viaProduct.has(m.name));
+    }
+    return list;
+  }, [molecules, products, presence, deferredSearch]);
+
+  useEffect(() => {
+    setListLimit(100);
+  }, [presence, deferredSearch]);
+
+  const mLabels = useMemo(() => months.map(m => m.label), [months]);
+  const isFocus = useCallback(item => {
+    if (!focusProduct) return false;
+    if (rankBy === "laboratory") return item.laboratory === focusProduct.laboratory;
+    return item.product === focusProduct.product && item.laboratory === focusProduct.laboratory;
+  }, [focusProduct, rankBy]);
+
+  const scopeName = scopeLabel(scope);
+  const exportRanking = useCallback(() => {
+    if (!analysis) return;
+    const sep = config.csvSeparator || ";";
+    const rows = [["Posición", "Nombre", "Laboratorio", "Corporación", "Presentación", `Unidades ${periodShort}`, `Valor ${periodShort} USD`, `Share % (${metricUnit(metric)})`, `Share ${periodShort} ant. %`, "Crecimiento %", "IE", "Precio prom. USD", "Precio relativo", "Propio"]];
+    analysis.items.forEach((r, i) => rows.push([i + 1, r.name, r.laboratory, r.corporation, r.pack || "", Math.round(r.uCur), dec(r.vCur, 2, sep), dec(r.share * 100, 2, sep), dec(r.sharePrev != null ? r.sharePrev * 100 : null, 2, sep), dec(r.growth != null ? r.growth * 100 : null, 1, sep), dec(r.ie, 0, sep), dec(r.price, 2, sep), dec(r.priceRel, 0, sep), r.isMine ? "Sí" : "No"]));
+    downloadCSV(`Ranking_${selectedMolecule?.name}_${scopeName}_${period}_${rankBy}_${metric}.csv`, rows, sep);
+  }, [analysis, selectedMolecule, scopeName, period, periodShort, rankBy, metric, config.csvSeparator]);
+
+
+  if (!rawData) {
+    return React.createElement(React.Fragment, null, React.createElement(UploadScreen, {
+      onFile: handleFile,
+      loading: loading,
+      progress: progress,
+      rowCount: rowCount,
+      isEngineReady: papaLoaded,
+      onLoadDemo: handleLoadDemoData,
+      error: error,
+      brandName: config.brandName,
+      onOpenSettings: () => setSettingsOpen(true)
+    }), React.createElement(SettingsModal, {
+      open: settingsOpen,
+      onClose: () => setSettingsOpen(false),
+      config: config,
+      onSave: handleSaveConfig,
+      baseIndex: baseIndex,
+      periodSpec: periodSpec,
+      periodShort: periodShort
+    }));
+  }
+
+  const A = analysis;
+  const mine = A?.mine,
+    mkt = A?.mkt;
+  const myPos = A?.myPos,
+    isTop3 = myPos && myPos <= config.topTarget;
+  const focusIdx = A && focusProduct ? A.items.findIndex(isFocus) : -1;
+  const anyFilter = fChannel.length + fPackSize.length + fPackConc.length + fTypeClass.length;
+  const mTrend = A ? trendCalc(A.monthly, config.trendThreshold) : null;
+  const growthBadge = mkt && hasPrev ? mkt.growth : null;
+  const fallbackTrend = !hasPrev && A?.myItem ? (() => {
+    const t = trendCalc(A.myItem.monthly, config.trendThreshold);
+    return t.dir === "up" && t.pct > mTrend.pct ? {
+      icon: "trending_up",
+      title: "Crecimiento Superior",
+      desc: `Nuestra tendencia (${t.pct.toFixed(1)}%) supera la del mercado (${mTrend.pct.toFixed(1)}%).`,
+      type: "success"
+    } : null;
+  })() : null;
+  const showToolbar = !!selectedMolecule || tab === "portfolio";
+
+  return React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: MD.background,
+      paddingBottom: 64
+    }
+  }, React.createElement("header", {
+    style: {
+      position: "sticky",
+      top: 0,
+      zIndex: 40,
+      background: `${MD.surfaceContainerLow}e6`,
+      backdropFilter: "blur(16px)",
+      WebkitBackdropFilter: "blur(16px)",
+      borderBottom: `1px solid ${MD.outlineVariant}66`
+    }
+  }, React.createElement("div", {
+    style: {
+      maxWidth: 1280,
+      margin: "0 auto",
+      padding: "8px 20px",
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 12
+    }
+  }, React.createElement("button", {
+    className: "sl",
+    onClick: () => {
+      setSelectedMolecule(null);
+      setFocusProduct(null);
+    },
+    "aria-label": "Ir al inicio",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      border: "none",
+      background: "transparent",
+      padding: "4px 10px 4px 4px",
+      borderRadius: 16,
+      color: MD.primary,
+      textAlign: "left"
+    }
+  }, React.createElement(Logo, {
+    size: 36
+  }), React.createElement("div", null, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6
+    }
+  }, React.createElement("span", {
+    style: {
+      fontSize: 17,
+      fontWeight: 800,
+      color: MD.primary,
+      lineHeight: 1.1
+    }
+  }, APP_NAME), React.createElement("span", {
+    style: {
+      fontSize: 9,
+      fontWeight: 700,
+      padding: "1px 6px",
+      borderRadius: 6,
+      background: MD.primaryContainer,
+      color: MD.onPrimaryContainer
+    }
+  }, "v", APP_VERSION)), React.createElement("span", {
+    className: "hide-sm",
+    style: {
+      fontSize: 11,
+      color: MD.onSurfaceVariant,
+      fontWeight: 500
+    }
+  }, showToolbar ? "" : `${periodLabel} • `, molecules.length, " moléculas", fileName ? ` • ${fileName}` : ""))), React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 260,
+      display: "flex",
+      justifyContent: "center"
+    }
+  }, React.createElement(SmartSearch, {
+    molecules: molecules,
+    products: products,
+    myProducts: myProducts,
+    onSelect: selectMol,
+    search: molSearch,
+    setSearch: setMolSearch,
+    inputRef: searchRef,
+    periodShort: periodShort
+  })), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, React.createElement(MdButton, {
+    variant: "tonal",
+    compact: true,
+    onClick: () => setSettingsOpen(true),
+    title: "Configurar laboratorios, corporaciones y parámetros",
+    ariaLabel: "Configuración"
+  }, React.createElement(MdIcon, {
+    name: "settings",
+    style: {
+      fontSize: 18
+    }
+  }), " ", React.createElement("span", {
+    className: "hide-md"
+  }, "Configuración")), React.createElement(MdButton, {
+    variant: "outlined",
+    compact: true,
+    onClick: () => {
+      setRawData(null);
+      setSelectedMolecule(null);
+      setFocusProduct(null);
+      setMolSearch("");
+    },
+    title: "Cargar otro archivo"
+  }, React.createElement(MdIcon, {
+    name: "upload_file",
+    style: {
+      fontSize: 18
+    }
+  }), " ", React.createElement("span", {
+    className: "hide-sm"
+  }, "Nuevo archivo")))), showToolbar && React.createElement(Toolbar, {
+    regionOptions: regionOptions,
+    scope: scope,
+    setScope: setScope,
+    period: period,
+    setPeriod: setPeriod,
+    metric: metric,
+    setMetric: setMetric,
+    hasValue: hasValue,
+    rankBy: rankBy,
+    setRankBy: setRankBy,
+    periodLabel: periodLabel,
+    filters: selectedMolecule ? [{
+      key: "ch",
+      icon: "store",
+      label: "Canal",
+      options: filterOptions.channels,
+      selected: fChannel,
+      onChange: setFChannel
+    }, {
+      key: "pc",
+      icon: "vaccines",
+      label: "Concentración",
+      options: filterOptions.packConcs,
+      selected: fPackConc,
+      onChange: setFPackConc
+    }, {
+      key: "ps",
+      icon: "package_2",
+      label: "Empaque",
+      options: filterOptions.packSizes,
+      selected: fPackSize,
+      onChange: setFPackSize
+    }, {
+      key: "tc",
+      icon: "sell",
+      label: "Tipo",
+      options: filterOptions.typeClasses,
+      selected: fTypeClass,
+      onChange: setFTypeClass
+    }] : null,
+    onClearFilters: () => {
+      setFChannel([]);
+      setFPackSize([]);
+      setFPackConc([]);
+      setFTypeClass([]);
+    }
+  })), React.createElement("main", {
+    style: {
+      maxWidth: 1280,
+      margin: "0 auto",
+      padding: "20px 20px"
+    }
+  }, !hasPrev && React.createElement("div", {
+    className: "anim-fade",
+    style: {
+      display: "flex",
+      gap: 10,
+      alignItems: "center",
+      padding: "10px 14px",
+      borderRadius: 14,
+      background: MD.warnContainer + "aa",
+      color: MD.onWarnContainer,
+      fontSize: 12,
+      marginBottom: 16
+    }
+  }, React.createElement(MdIcon, {
+    name: "info",
+    style: {
+      fontSize: 18
+    }
+  }), React.createElement("span", null, "El archivo trae ", React.createElement("strong", null, n, " meses"), ". El Índice Evolutivo y el crecimiento de ", React.createElement("strong", null, periodShort), " vs año anterior necesitan ", React.createElement("strong", null, periodReqHint), "; se muestran como “—” hasta cargar una base con el período comparable.")), !selectedMolecule ? React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 20
+    }
+  }, React.createElement(MdTabs, {
+    value: tab,
+    onChange: setTab,
+    tabs: [["molecules", "Moléculas", "science", molecules.length], ["portfolio", "Mi Portafolio", "verified", molecules.filter(m => m.hasMine).length]]
+  }), tab === "portfolio" && portfolio ? React.createElement(PortfolioView, {
+    data: portfolio,
+    metric: metric,
+    hasPrev: hasPrev,
+    onOpen: name => selectMol(name, null),
+    sort: pSort,
+    setSort: setPSort,
+    statusFilter: pStatus,
+    setStatusFilter: setPStatus,
+    onExport: exportPortfolio,
+    config: config,
+    periodShort: periodShort
+  }) : React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 20
+    }
+  }, React.createElement("div", {
+    className: "anim-fade",
+    style: {
+      textAlign: "center",
+      padding: "20px 0 4px"
+    }
+  }, React.createElement("h2", {
+    style: {
+      fontSize: 26,
+      color: MD.onSurface,
+      marginBottom: 6
+    }
+  }, "Selecciona una molécula"), React.createElement("p", {
+    style: {
+      fontSize: 14,
+      color: MD.onSurfaceVariant
+    }
+  }, "Busca por molécula, ", React.createElement("strong", null, "producto"), " o laboratorio. Presiona ", React.createElement("span", {
+    className: "kbd"
+  }, "/"), " para buscar desde cualquier lugar.")), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+      gap: 16
+    }
+  }, React.createElement(MdKPI, {
+    label: "Total Moléculas",
+    value: molecules.length,
+    icon: "science",
+    color: MD.secondary,
+    delay: 0
+  }), React.createElement(MdKPI, {
+    label: "Con Presencia",
+    value: molecules.filter(m => m.hasMine).length,
+    icon: "check_circle",
+    color: MD.primary,
+    delay: 1
+  }), React.createElement(MdKPI, {
+    label: "Por Conquistar",
+    value: molecules.filter(m => !m.hasMine).length,
+    icon: "explore",
+    color: MD.tertiary,
+    delay: 2
+  }), React.createElement(MdKPI, {
+    label: "Productos Propios",
+    value: myProducts.length,
+    icon: "medication",
+    color: MD.primary,
+    sub: `${fmt(rowRef.current)} registros`,
+    delay: 3
+  })), myProducts.length > 0 && !molSearch && React.createElement(MdCard, {
+    variant: "elevated",
+    style: {
+      borderRadius: 28
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10
+    }
+  }, React.createElement(MdIcon, {
+    name: "verified",
+    fill: true,
+    style: {
+      fontSize: 22,
+      color: MD.primary
+    }
+  }), React.createElement("h3", {
+    style: {
+      fontSize: 16,
+      color: MD.onSurface
+    }
+  }, "Acceso rápido — Mis productos")), React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, myProducts.slice(0, 16).map(p => React.createElement("button", {
+    key: p.key,
+    className: "sl",
+    onClick: () => selectMol(p.molecule, p),
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 8,
+      height: 36,
+      padding: "0 14px 0 6px",
+      borderRadius: 999,
+      border: "none",
+      background: MD.primaryContainer,
+      color: MD.onPrimaryContainer,
+      fontSize: 12,
+      fontWeight: 700
+    }
+  }, React.createElement("span", {
+    style: {
+      width: 26,
+      height: 26,
+      borderRadius: 999,
+      background: MD.primary,
+      color: MD.onPrimary,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: "medication",
+    fill: true,
+    style: {
+      fontSize: 15
+    }
+  })), p.product, React.createElement("span", {
+    style: {
+      fontWeight: 500,
+      opacity: .75
+    }
+  }, "· ", p.molecule))))), React.createElement(MdCard, {
+    variant: "outlined",
+    style: {
+      padding: 0,
+      gap: 0
+    }
+  }, React.createElement("div", {
+    style: {
+      padding: "16px 20px",
+      borderBottom: `1px solid ${MD.outlineVariant}80`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      flexWrap: "wrap"
+    }
+  }, React.createElement("div", null, React.createElement("h3", {
+    style: {
+      fontSize: 16,
+      color: MD.onSurface
+    }
+  }, "Moléculas del Mercado"), React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: MD.onSurfaceVariant,
+      marginTop: 2
+    }
+  }, overviewList.length, " resultado", overviewList.length === 1 ? "" : "s", molSearch ? ` para “${molSearch}” (incluye coincidencias por producto)` : ` · ordenadas por unidades (${periodShort})`)), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      flexWrap: "wrap"
+    }
+  }, React.createElement(SelectChip, {
+    icon: "calendar_month",
+    prefix: "Período",
+    value: period,
+    options: PERIOD_OPTIONS,
+    onChange: setPeriod,
+    width: 285,
+    highlight: period !== "mat"
+  }), React.createElement(MdSegmented, {
+    dense: true,
+    value: presence,
+    onChange: setPresence,
+    options: [["all", "Todas", "list"], ["mine", "Con presencia", "check_circle"], ["none", "Por conquistar", "explore"]]
+  }))), React.createElement("div", {
+    style: {
+      maxHeight: 520,
+      overflowY: "auto",
+      padding: 6
+    }
+  }, overviewList.length === 0 && React.createElement("div", {
+    style: {
+      padding: 32,
+      textAlign: "center",
+      color: MD.onSurfaceVariant,
+      fontSize: 13
+    }
+  }, React.createElement(MdIcon, {
+    name: "search_off",
+    style: {
+      fontSize: 36,
+      color: MD.outline,
+      display: "flex",
+      margin: "0 auto 8px"
+    }
+  }), "No hay moléculas que coincidan."), overviewList.slice(0, listLimit).map(m => React.createElement("button", {
+    key: m.name,
+    onClick: () => selectMol(m.name, null),
+    className: "sl",
+    style: {
+      width: "100%",
+      textAlign: "left",
+      padding: "12px 14px",
+      minHeight: 56,
+      display: "flex",
+      alignItems: "center",
+      gap: 14,
+      background: "transparent",
+      border: "none",
+      borderRadius: 12,
+      color: MD.onSurface
+    }
+  }, React.createElement("span", {
+    className: "num",
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      width: 36,
+      color: MD.outline
+    }
+  }, "#", molecules.indexOf(m) + 1), React.createElement("div", {
+    style: {
+      width: 10,
+      height: 10,
+      borderRadius: 999,
+      background: m.hasMine ? MD.primary : MD.outlineVariant,
+      flexShrink: 0
+    }
+  }), React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 13,
+      fontWeight: 700
+    }
+  }, m.name), React.createElement("div", {
+    className: "num",
+    style: {
+      fontSize: 11,
+      color: MD.onSurfaceVariant
+    }
+  }, m.totalProducts, " SKU • ", fmt(m.uCur), " uds", hasValue ? ` • ${fmtUSD(m.vCur)}` : "")), m.hasMine && React.createElement("span", {
+    className: "hide-sm",
+    style: {
+      fontSize: 10,
+      padding: "3px 10px",
+      borderRadius: 999,
+      background: MD.primaryContainer,
+      color: MD.onPrimaryContainer,
+      fontWeight: 700
+    }
+  }, "Presencia propia"), React.createElement(MdIcon, {
+    name: "chevron_right",
+    style: {
+      color: MD.outline,
+      fontSize: 20
+    }
+  }))), overviewList.length > listLimit && React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "center",
+      padding: 12
+    }
+  }, React.createElement(MdButton, {
+    variant: "text",
+    compact: true,
+    onClick: () => setListLimit(l => l + 100)
+  }, React.createElement(MdIcon, {
+    name: "expand_more",
+    style: {
+      fontSize: 18
+    }
+  }), " Mostrar más (", overviewList.length - listLimit, " restantes)"))))), React.createElement(FooterSignature, { brandName: config.brandName })) : React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 20
+    }
+  }, focusProduct && React.createElement("div", {
+    className: "anim-scale",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      padding: "10px 12px 10px 16px",
+      borderRadius: 16,
+      background: MD.tertiaryContainer,
+      color: MD.onTertiaryContainer,
+      flexWrap: "wrap"
+    }
+  }, React.createElement(MdIcon, {
+    name: "medication",
+    fill: true,
+    style: {
+      fontSize: 22,
+      color: MD.tertiary
+    }
+  }), React.createElement("span", {
+    style: {
+      fontSize: 13,
+      flex: 1,
+      minWidth: 200
+    }
+  }, React.createElement("strong", null, focusProduct.product), " (", focusProduct.laboratory, ") pertenece a la molécula ", React.createElement("strong", null, selectedMolecule.name), ".", " ", focusIdx >= 0 ? React.createElement(React.Fragment, null, "Está en la posición ", React.createElement("strong", null, "#", focusIdx + 1), " con los filtros actuales.") : React.createElement(React.Fragment, null, "No registra ventas con el alcance o filtros actuales", scope !== NAT ? " — prueba con Nacional" : "", ".")), focusIdx < 0 && scope !== NAT && React.createElement(MdButton, {
+    variant: "filled",
+    compact: true,
+    onClick: () => setScope(NAT),
+    style: {
+      background: MD.tertiary
+    }
+  }, "Ver Nacional"), React.createElement("button", {
+    className: "sl",
+    "aria-label": "Quitar resaltado",
+    onClick: () => setFocusProduct(null),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: MD.onTertiaryContainer,
+      width: 36,
+      height: 36,
+      borderRadius: 999,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, React.createElement(MdIcon, {
+    name: "close",
+    style: {
+      fontSize: 20
+    }
+  }))), React.createElement(MdCard, {
+    variant: "elevated",
+    style: {
+      borderRadius: 24,
+      padding: "16px 20px",
+      background: isTop3 ? `linear-gradient(135deg, ${MD.surfaceContainerLowest}, ${MD.primaryContainer}55)` : MD.surfaceContainerLow
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 20
+    }
+  }, React.createElement("div", null, React.createElement(MdButton, {
+    variant: "text",
+    compact: true,
+    onClick: () => {
+      setSelectedMolecule(null);
+      setFocusProduct(null);
+    },
+    style: {
+      marginLeft: -12,
+      marginBottom: 4
+    }
+  }, React.createElement(MdIcon, {
+    name: "arrow_back",
+    style: {
+      fontSize: 18
+    }
+  }), " ", tab === "portfolio" ? "Mi portafolio" : "Todas las moléculas"), React.createElement("span", {
+    style: {
+      display: "block",
+      fontSize: 11,
+      fontWeight: 700,
+      color: MD.primary,
+      textTransform: "uppercase",
+      letterSpacing: "1px"
+    }
+  }, "Molécula bajo análisis"), React.createElement("h1", {
+    style: {
+      fontSize: 28,
+      fontWeight: 800,
+      color: MD.onSurface,
+      marginTop: 2,
+      letterSpacing: "-0.5px"
+    }
+  }, selectedMolecule.name), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginTop: 10,
+      flexWrap: "wrap"
+    }
+  }, (() => {
+    const g = hasPrev ? mkt.growth : mTrend.pct / 100;
+    const thr = (config.trendThreshold || 3) / 100;
+    const dir = g == null ? "stable" : g > thr ? "up" : g < -thr ? "down" : "stable";
+    return React.createElement("span", {
+      style: {
+        fontSize: 11,
+        fontWeight: 700,
+        padding: "4px 10px",
+        borderRadius: 999,
+        display: "flex",
+        alignItems: "center",
+        gap: 4,
+        background: dir === "up" ? MD.primaryContainer : dir === "down" ? MD.errorContainer : MD.surfaceContainerHigh,
+        color: dir === "up" ? MD.onPrimaryContainer : dir === "down" ? MD.onErrorContainer : MD.onSurfaceVariant
+      }
+    }, React.createElement(MdIcon, {
+      name: dir === "up" ? "trending_up" : dir === "down" ? "trending_down" : "trending_flat",
+      style: {
+        fontSize: 16
+      }
+    }), "Mercado ", dir === "up" ? "en crecimiento" : dir === "down" ? "en descenso" : "estable", g != null && ` (${fmtGrowth(g)}${hasPrev ? ` vs ${periodShort} ant.` : ""})`);
+  })(), React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 600,
+      padding: "4px 10px",
+      borderRadius: 999,
+      background: MD.surfaceContainerHigh,
+      color: MD.onSurfaceVariant
+    }
+  }, A.items.length, " ", rankBy === "sku" ? "SKUs" : rankBy === "product" ? "productos" : "laboratorios", " compitiendo"))), myPos ? React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 24
+    }
+  }, React.createElement("div", {
+    style: {
+      textAlign: "center"
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 10,
+      fontWeight: 700,
+      color: MD.onSurfaceVariant,
+      marginBottom: 6,
+      textTransform: "uppercase"
+    }
+  }, scopeName), React.createElement(MedalBadge, {
+    pos: myPos,
+    size: "lg"
+  })), A.myPosNat && React.createElement("div", {
+    style: {
+      textAlign: "center"
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 10,
+      fontWeight: 700,
+      color: MD.onSurfaceVariant,
+      marginBottom: 6,
+      textTransform: "uppercase"
+    }
+  }, "Nacional"), React.createElement(MedalBadge, {
+    pos: A.myPosNat,
+    size: "lg"
+  }))) : React.createElement("span", {
+    style: {
+      fontSize: 12,
+      padding: "8px 16px",
+      borderRadius: 999,
+      background: MD.surfaceContainerHigh,
+      color: MD.onSurfaceVariant,
+      fontWeight: 700,
+      display: "flex",
+      alignItems: "center",
+      gap: 6
+    }
+  }, React.createElement(MdIcon, {
+    name: "block",
+    style: {
+      fontSize: 16
+    }
+  }), " Sin presencia comercial ", scope !== NAT ? `en ${scopeName}` : ""))), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+      gap: 10
+    }
+  }, React.createElement(MdKPI, {
+    label: "Nuestra Posición",
+    value: myPos ? `#${myPos}` : "N/A",
+    icon: "workspace_premium",
+    color: isTop3 ? MD.primary : MD.tertiary,
+    sub: myPos ? `de ${A.items.length} • ${scopeName}` : scopeName,
+    delay: 0
+  }), React.createElement(MdKPI, {
+    label: "Market Share",
+    value: mine ? pct(mine.share) : "0.0%",
+    icon: "pie_chart",
+    color: MD.secondary,
+    delay: 1,
+    badge: hasPrev && mine && mine.sharePrev != null ? {
+      text: fmtPts(mine.share - mine.sharePrev),
+      good: mine.share >= mine.sharePrev
+    } : null,
+    sub: `Todos nuestros productos · ${metric === "value" ? "valor" : "unidades"}`
+  }), React.createElement(MdKPI, {
+    label: "Índice Evolutivo",
+    value: hasPrev ? mine?.isNew ? "Nuevo" : fmtIE(mine?.ie) : "—",
+    icon: "speed",
+    color: !hasPrev || mine?.ie == null ? MD.outline : mine.ie >= config.ieTarget ? MD.primary : MD.error,
+    delay: 2,
+    sub: !hasPrev ? `Requiere ${periodReqHint}` : mine?.ie == null ? "Sin base comparable" : mine.ie >= config.ieTarget ? "Ganando participación" : "Perdiendo participación",
+    help: `IE = crecimiento propio / crecimiento del mercado × 100 (${periodShort} vs año anterior). Mayor a 100 = ganamos share; menor a 100 = perdemos.`
+  }), React.createElement(MdKPI, {
+    label: `Crecimiento ${periodShort}`,
+    value: hasPrev && mine ? fmtGrowth(mine.growth) : "—",
+    icon: "show_chart",
+    color: goodBad(mine?.growth),
+    delay: 3,
+    sub: hasPrev ? `Mercado: ${fmtGrowth(mkt.growth)}` : `Requiere ${periodReqHint}`
+  }), hasValue && React.createElement(MdKPI, {
+    label: "Precio Promedio",
+    value: fmtPrice(mine?.price),
+    icon: "sell",
+    color: MD.tertiary,
+    delay: 4,
+    badge: mine?.priceRel != null ? {
+      text: `Índice ${Math.round(mine.priceRel)}`,
+      good: null
+    } : null,
+    sub: `Mercado ${fmtPrice(mkt.price)} · USD lista por unidad`,
+    help: `Precio promedio = valor USD / unidades (${periodShort}). Índice = nuestro precio / precio del mercado × 100 (100 = igual al mercado).`
+  }), React.createElement(MdKPI, {
+    label: "Mercado Total",
+    value: fmtMetric(mkt.cur, metric),
+    icon: "shopping_bag",
+    color: MD.secondary,
+    delay: 5,
+    badge: growthBadge != null ? {
+      text: fmtGrowth(growthBadge),
+      good: growthBadge >= 0
+    } : null,
+    sub: `${metric === "value" ? "USD" : "Unidades"} · ${periodDesc}`
+  })), React.createElement(DistanceTop3, {
+    ranking: A.items,
+    myIdx: A.myIdx,
+    metric: metric,
+    topTarget: config.topTarget,
+    periodShort: periodShort,
+    periodMonths: periodMonths
+  }), React.createElement(SellingArguments, {
+    myPos: myPos,
+    myPosNat: A.myPosNat,
+    myItem: A.myItem,
+    mine: mine,
+    mkt: mkt,
+    myProducts: A.myProducts,
+    moleculeName: selectedMolecule.name,
+    scope: scope,
+    fTypeClass: fTypeClass,
+    moleculeData: A.filtered,
+    rankBy: rankBy,
+    metric: metric,
+    hasPrev: hasPrev,
+    fallbackTrend: fallbackTrend,
+    config: config,
+    periodShort: periodShort,
+    periodDesc: periodDesc
+  }), React.createElement(RankingTable, {
+    data: A.items,
+    rankBy: rankBy,
+    metric: metric,
+    isFocus: isFocus,
+    onExport: exportRanking,
+    hasPrev: hasPrev,
+    ieTarget: config.ieTarget,
+    periodShort: periodShort,
+    title: `Ranking de Participación — ${scopeName}`,
+    subtitle: anyFilter ? `Filtros: ${[fChannel.length && `Canal: ${fChannel.join(", ")}`, fPackConc.length && `Concentración: ${fPackConc.join(", ")}`, fPackSize.length && `Empaque: ${fPackSize.join(", ")}`, fTypeClass.length && `Tipo: ${fTypeClass.join(", ")}`].filter(Boolean).join(" • ")}` : `${periodLabel} · por ${metric === "value" ? "valor USD" : "unidades"}`
+  }), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+      gap: 20
+    }
+  }, React.createElement(DonutChart, {
+    data: A.items,
+    metric: metric
+  }), React.createElement(ChannelDistributionWidget, {
+    data: A.filtered,
+    metric: metric
+  }), React.createElement(SKUChart, {
+    data: A.filtered,
+    metric: metric
+  })), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))",
+      gap: 20
+    }
+  }, React.createElement(TrendChart, {
+    ranking: A.items.slice(0, 10),
+    mLabels: mLabels,
+    metric: metric
+  }), React.createElement(ShareTrendChart, {
+    ranking: A.items,
+    mLabels: mLabels,
+    marketMonthly: A.monthly
+  })), myPos && React.createElement(MdCard, {
+    variant: "elevated",
+    style: {
+      borderRadius: 28,
+      background: `linear-gradient(135deg, ${MD.surfaceContainerLowest}, ${isTop3 ? MD.primaryContainer : MD.secondaryContainer}44)`
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      borderBottom: `1px solid ${MD.outlineVariant}80`,
+      paddingBottom: 12
+    }
+  }, React.createElement(MdIcon, {
+    name: "summarize",
+    fill: true,
+    style: {
+      fontSize: 24,
+      color: MD.primary
+    }
+  }), React.createElement("h3", {
+    style: {
+      fontSize: 16,
+      color: MD.onSurface
+    }
+  }, "Resumen Comercial")), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+      gap: 16,
+      fontSize: 13,
+      color: MD.onSurfaceVariant,
+      lineHeight: 1.6
+    }
+  }, React.createElement("div", null, React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: MD.outline,
+      textTransform: "uppercase",
+      fontWeight: 700
+    }
+  }, "Molécula y alcance"), React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 700,
+      color: MD.onSurface
+    }
+  }, selectedMolecule.name), React.createElement("p", null, "Mercado ", scopeName, " · ", periodLabel)), React.createElement("div", null, React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: MD.outline,
+      textTransform: "uppercase",
+      fontWeight: 700
+    }
+  }, "Posición"), React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 700,
+      color: MD.onSurface
+    }
+  }, "Lugar #", myPos, " de ", A.items.length), A.myPosNat && React.createElement("p", null, "Posición nacional: #", A.myPosNat)), React.createElement("div", null, React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: MD.outline,
+      textTransform: "uppercase",
+      fontWeight: 700
+    }
+  }, "Participación"), React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 700,
+      color: MD.onSurface
+    }
+  }, pct(mine?.share)), hasPrev && React.createElement("p", null, "IE ", fmtIE(mine?.ie), " · ", fmtPts(mine?.sharePrev != null ? mine.share - mine.sharePrev : null))), hasValue && React.createElement("div", null, React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: MD.outline,
+      textTransform: "uppercase",
+      fontWeight: 700
+    }
+  }, "Precio"), React.createElement("p", {
+    style: {
+      fontSize: 14,
+      fontWeight: 700,
+      color: MD.onSurface
+    }
+  }, fmtPrice(mine?.price)), React.createElement("p", null, "Mercado ", fmtPrice(mkt.price), mine?.priceRel != null ? ` · índice ${Math.round(mine.priceRel)}` : "")))), React.createElement(FooterSignature, { brandName: config.brandName }))), React.createElement(SettingsModal, {
+    open: settingsOpen,
+    onClose: () => setSettingsOpen(false),
+    config: config,
+    onSave: handleSaveConfig,
+    baseIndex: baseIndex,
+    periodSpec: periodSpec,
+    periodShort: periodShort
+  }));
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
+  </script>
+</body>
+</html>
